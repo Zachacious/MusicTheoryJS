@@ -44,4 +44,4 @@ export * from "./audio/index.js";
 export * from "./fretboard/index.js";
 
 /** The library version. */
-export const VERSION = "3.4.2";
+export const VERSION = "3.4.3";
