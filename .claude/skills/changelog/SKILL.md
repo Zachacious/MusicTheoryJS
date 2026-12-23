@@ -16,6 +16,9 @@ word for word, in three places:
    merged and the version publishes to npm.
 3. **The What's new page** on the docs site (`/whats-new/`), generated from
    `CHANGELOG.md` at build time by `docs/src/integrations/whats-new.mjs`.
+4. **The "What's new in vX.Y" block** at the top of the README and the panel
+   on the landing page, for a minor or major: the opening sentence and the
+   title of every bold-lead bullet.
 
 The readers are JavaScript and TypeScript developers who use the library.
 They know the API, not the repo.
@@ -74,7 +77,11 @@ Follow how the entries already in `CHANGELOG.md` are written:
 - **Name the real exports** in backticks, and give a short call where it
   makes the change concrete (`parseProgression("ii7 V7 I", "C major")`).
 - **For a larger release**, use bullets with a bold lead
-  (`- **Open dictionaries.** …`), one feature per bullet.
+  (`- **Open dictionaries.** …`), one feature per bullet. Each lead becomes
+  a heading on the What's new page and a line in the README block, so keep
+  leads short and plain ("Ranked chord recognition"). Put fixes after the
+  features under one sentence ending in a colon ("These changes fix …:")
+  and a list; the page titles that "Fixes".
 - **For a fix**, say what was wrong in terms the reader saw ("reported
   `"3.0.0"` on 3.0.1"), then what it does now.
 - **For a breaking change**, say what to change in their code.

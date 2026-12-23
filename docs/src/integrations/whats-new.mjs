@@ -16,6 +16,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { parseChangelog } from "./changelog.mjs";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const CHANGELOG = `${ROOT}CHANGELOG.md`;
@@ -64,39 +65,8 @@ function releaseDate(version, shallow) {
   });
 }
 
-/** CHANGELOG.md → [{ version, groups: [{ heading, kind, lines }] }]. */
-function parse(markdown) {
-  const releases = [];
-  let release;
-  let group;
-  for (const line of markdown.split("\n")) {
-    const version = /^## (\S+)\s*$/.exec(line);
-    if (version) {
-      release = { version: version[1], groups: [] };
-      releases.push(release);
-      group = undefined;
-      continue;
-    }
-    if (!release) continue; // the "# musictheoryjs" title
-    const heading = /^### (.+?)\s*$/.exec(line);
-    if (heading) {
-      const kind = /^(Major|Minor|Patch) Changes$/.exec(heading[1])?.[1];
-      group = { heading: heading[1], kind, lines: [] };
-      release.groups.push(group);
-      continue;
-    }
-    // "- fdf7139: Text" → "- Text": the short hash means nothing to readers.
-    if (group) group.lines.push(line.replace(/^- [0-9a-f]{7,40}: /, "- "));
-  }
-  return releases;
-}
-
-function trimBlank(lines) {
-  let start = 0;
-  let end = lines.length;
-  while (start < end && lines[start].trim() === "") start++;
-  while (end > start && lines[end - 1].trim() === "") end--;
-  return lines.slice(start, end);
+function indent(lines) {
+  return lines.map((l) => (l ? `  ${l}` : l));
 }
 
 function render(releases, shallow) {
@@ -113,25 +83,37 @@ function render(releases, shallow) {
     `Every published version, newest first. The same notes are in [CHANGELOG.md](${REPO}/blob/master/CHANGELOG.md) and on [GitHub Releases](${REPO}/releases). Coming from 2.x? Start with the [migration guide](/guides/migration/).`,
     "",
   ];
-  for (const { version, groups } of releases) {
-    const kind = groups.map((g) => g.kind).find(Boolean);
-    const meta = [RELEASE_KIND[kind], releaseDate(version, shallow)]
-      .filter(Boolean)
-      .join(" · ");
-    out.push(`## ${version}`, "");
-    if (meta) out.push(`*${meta}*`, "");
-    for (const group of groups) {
-      // One group is the norm; label them only when a release mixes kinds.
-      if (groups.length > 1) out.push(`### ${group.heading}`, "");
-      out.push(...trimBlank(group.lines), "");
+  releases.forEach((release, i) => {
+    const { version, kind, summary, sections, notes, extra } = release;
+    const date = releaseDate(version, shallow);
+    const meta = [
+      kind && `<span class="release-kind" data-kind="${kind.toLowerCase()}">${RELEASE_KIND[kind]}</span>`,
+      date && `<span class="release-date">${date}</span>`,
+      i === 0 && `<span class="release-latest">Latest</span>`,
+    ].filter(Boolean);
+    // Each release is a card. The markdown inside stays markdown: the
+    // wrapper tags sit on their own lines, separated by blank lines.
+    out.push(`<section class="release">`, "", `## ${version}`, "");
+    if (meta.length) out.push(`<p class="release-meta">${meta.join("")}</p>`, "");
+    if (summary.length) out.push(...summary, "");
+    for (const block of notes) out.push(...block, "");
+    for (const { title, body } of sections) {
+      if (title) out.push(`### ${title}`, "");
+      out.push(...body, "");
     }
-  }
+    if (extra.length) {
+      out.push("### Also in this release", "");
+      for (const [first, ...more] of extra) out.push(`- ${first}`, ...indent(more));
+      out.push("");
+    }
+    out.push("</section>", "");
+  });
   return `${out.join("\n").trimEnd()}\n`;
 }
 
 export function generateWhatsNew() {
   const shallow = git(["rev-parse", "--is-shallow-repository"]) === "true";
-  const page = render(parse(readFileSync(CHANGELOG, "utf8")), shallow);
+  const page = render(parseChangelog(readFileSync(CHANGELOG, "utf8")), shallow);
   // Rewriting an unchanged file would trigger a needless content reload.
   if (existsSync(PAGE) && readFileSync(PAGE, "utf8") === page) return;
   writeFileSync(PAGE, page);

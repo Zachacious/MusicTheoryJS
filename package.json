@@ -208,7 +208,7 @@
     "docs:preview": "cd docs && bun run preview",
     "changeset": "changeset",
     "release:cut": "bun run scripts/release.ts",
-    "version": "changeset version && bun run scripts/sync-version.ts && biome check --write .",
+    "version": "changeset version && bun run scripts/sync-version.ts && bun run scripts/sync-readme.ts && biome check --write .",
     "release": "bun run build && changeset publish",
     "prepublishOnly": "bun run lint && bun run typecheck && bun test && bun run build && node scripts/e2e.mjs && node scripts/e2e.cjs && node scripts/e2e-types.mjs"
   },

@@ -17,6 +17,29 @@
 
 <p align="center"><b>The fastest and most complete music theory library for JavaScript and TypeScript.</b></p>
 
+<!-- whats-new:start -->
+## What's new in v3.3
+
+Chord symbols, recognition, lead sheets, fretted instruments, and audio analysis of whole recordings.
+
+- Slash chords and fuller symbols
+- Ranked chord recognition
+- New chord qualities and tags
+- What a chord is doing
+- Named sonorities
+- Keys and the circle of fifths
+- Scales
+- Notes and intervals
+- Names in words and other systems
+- Faster `chordScales`
+- Fretted instruments
+- Lead sheets and multi-part notation
+- MIDI
+- Audio analysis
+
+[Read the full 3.3.0 release notes, fixes included →](https://musictheoryjs.com/whats-new/#330)
+<!-- whats-new:end -->
+
 MusicTheoryJS gives your code a working knowledge of music. It knows the notes
 in an `Fm9`, the key a melody is in, which scales fit over a `G7alt`, where the
 onsets of a tresillo fall, and what frequency a quarter tone above middle C

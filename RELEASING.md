@@ -44,6 +44,15 @@ docs site's [What's new](https://musictheoryjs.com/whats-new/) page is
 generated from `CHANGELOG.md` on every build
 (`docs/src/integrations/whats-new.mjs`), so nothing is written twice.
 
+The newest minor or major release is also featured in two places: the
+"What's new in vX.Y" block at the top of the README, which `bun run version`
+rewrites (`scripts/sync-readme.ts`; a test fails if it drifts), and the
+panel on the landing page, built from `CHANGELOG.md`. All three read releases
+through `docs/src/integrations/changelog.mjs`. That parser turns each bold
+lead in a changeset (`- **Slash chords.** …` or `**MusicXML import** — …`)
+into a titled section and a closing "These changes fix …:" list into
+"Fixes", so write changesets in that shape and the pages lay themselves out.
+
 In Claude Code sessions, a Stop hook (`.claude/hooks/changelog-check.sh`)
 notices when code that ships to npm (`src/`, `skills/`, `README.md`,
 `package.json`) changed but no changeset did, and asks for one once.
