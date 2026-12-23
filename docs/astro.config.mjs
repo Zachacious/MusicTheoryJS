@@ -113,9 +113,10 @@ export default defineConfig({
             "guides/migration",
           ],
           // Release notes are history, not reference: last in llms-full.txt,
-          // and left out of the abridged llms-small.txt.
+          // and left out of the abridged llms-small.txt, like the privacy
+          // policy.
           demote: ["whats-new"],
-          exclude: ["whats-new"],
+          exclude: ["whats-new", "privacy"],
           optionalLinks: [
             {
               label: "API reference",
@@ -189,6 +190,7 @@ export default defineConfig({
           label: "Reference",
           items: [
             { label: "What's new", slug: "whats-new" },
+            { label: "Privacy", slug: "privacy" },
             {
               label: "API reference",
               link: "/api/",

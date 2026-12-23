@@ -209,11 +209,14 @@ base64 and notation as text. The local server can also open files by path.
 
 ## Privacy
 
-The hosted server keeps nothing. Each request starts a fresh server, runs
-the tool, and returns. There's no database, no account, and no logging of
-what you send beyond Cloudflare's standard request metrics. Audio never
-reaches the hosted server, because the audio tools only exist in the local
-one.
+The hosted server stores nothing you send. Each request starts a fresh
+server, runs the tool, and returns the answer. There's no database and no
+account. Cloudflare logs each request's URL, headers (including your IP
+address), and status for up to 7 days; it doesn't log request bodies, which
+is where the tool arguments travel. Audio never reaches the hosted server,
+because the audio tools only exist in the local one, and the local server
+sends nothing anywhere. The full [privacy policy](/privacy/) has the
+details.
 
 ## Source
 
