@@ -15,9 +15,20 @@ a task calls for it. Ours condenses the whole library — the module map, the
 core idioms, the traps — into a reference the agent reads before writing
 MusicTheoryJS code.
 
-The skill ships inside the npm package, so once the package is installed you
-already have a copy that matches your installed version. In a Claude Code
-project:
+The easiest way to get it in Claude is the
+[MusicTheoryJS plugin](https://claude.ai/customize/plugins/id/dd7c300b-e70e-4946-8f0c-0c1fc2386507%40anthropic-plugin-directory) from Claude's plugin
+directory. It installs the skill together with the [MCP server](/guides/mcp/)
+in Claude Code, Cowork, and claude.ai. In Claude Code you can also add it
+from its repository:
+
+```bash
+/plugin marketplace add Zachacious/musictheory-mcp
+/plugin install musictheoryjs@musictheoryjs
+```
+
+The skill also ships inside the npm package, so once the package is installed
+you already have a copy that matches your installed version. To install only
+the skill in a Claude Code project:
 
 ```bash
 cp -r node_modules/musictheoryjs/skills/musictheoryjs .claude/skills/

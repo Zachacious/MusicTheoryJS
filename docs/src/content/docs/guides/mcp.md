@@ -73,9 +73,10 @@ Or the local server:
 claude mcp add musictheory -- npx -y musictheoryjs-mcp
 ```
 
-If you also write code with the library, install the plugin instead. It adds
+If you also write code with the library, install the
+[MusicTheoryJS plugin](https://claude.ai/customize/plugins/id/dd7c300b-e70e-4946-8f0c-0c1fc2386507%40anthropic-plugin-directory) instead. It adds
 the hosted server together with the `musictheoryjs` Agent Skill, which keeps
-Claude on the library's current API:
+Claude on the library's current API. From Claude Code:
 
 ```bash
 /plugin marketplace add Zachacious/musictheory-mcp

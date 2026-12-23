@@ -143,8 +143,19 @@ at [Zachacious/musictheory-mcp](https://github.com/Zachacious/musictheory-mcp).
 v3 is newer than most models' training data, so a coding assistant asked
 cold will reach for the old v2 API. The package ships an
 [Agent Skill](skills/musictheoryjs/SKILL.md) that fixes this: a distilled
-reference the agent loads whenever it writes MusicTheoryJS code. In a Claude
-Code project, install it with:
+reference the agent loads whenever it writes MusicTheoryJS code.
+
+The easiest way to get it in Claude is the
+[MusicTheoryJS plugin](https://claude.ai/customize/plugins/id/dd7c300b-e70e-4946-8f0c-0c1fc2386507%40anthropic-plugin-directory) from Claude's plugin
+directory, which installs the skill together with the MCP server. In Claude
+Code:
+
+```bash
+/plugin marketplace add Zachacious/musictheory-mcp
+/plugin install musictheoryjs@musictheoryjs
+```
+
+To install only the skill in a Claude Code project:
 
 ```bash
 cp -r node_modules/musictheoryjs/skills/musictheoryjs .claude/skills/
