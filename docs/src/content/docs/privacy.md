@@ -107,4 +107,8 @@ effective date. The source of every version is in the
 
 Questions about privacy or this policy: open an issue at
 [github.com/Zachacious/musictheory-mcp/issues](https://github.com/Zachacious/musictheory-mcp/issues).
+For anything you'd rather not post publicly, such as a request about log
+entries from your IP address or a security problem, send a private report
+through the repository's
+[Security tab](https://github.com/Zachacious/musictheory-mcp/security/advisories/new).
 The project is maintained by Zach Moore.
