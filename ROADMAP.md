@@ -205,11 +205,161 @@ Time that bends, drums, and the analysis classroom's remaining chapters.
 - [x] Twelve-tone rows: the forty-eight forms, the matrix, and naming
       which form a passage states.
 
+## Phase 11 — Recognition, lead sheets, and audio (3.3.0)
+
+Name any sound a chord chart or a recording throws at the library, and write
+the result back out as something a musician can read and play. Ships as one
+release. Three items fix wrong answers (marked **fix**); nothing else changes
+existing behaviour.
+
+**Chord symbols**
+
+- [ ] Slash chords: `C/E`, `Csus2/G`, `Cadd9/G` parse, and `Chord` gains a
+      `bass`. Today every one of these throws.
+- [ ] Omissions on any quality: `Dmaj7no5`, `C9(no3)`, `C7omit3`.
+- [ ] Parenthesised alterations: `C7(b9,#11)`, `Cm(maj7)`, `C7(#5)`.
+- [ ] Building methods — `.omit(5)`, `.add(9)`, `.alter("#5")`, `.sus(4)`,
+      `.withBass("E")` — each returning a new chord with the right symbol.
+- [ ] `simplifyChord`: `Cmaj9#11` → `Cmaj7` → `C`, for beginner charts.
+- [ ] The real-world chord corpus gains slash, omit, and parenthesised
+      symbols, so this class of gap fails CI from now on.
+
+**Chord recognition**
+
+- [ ] `detectChords`: ranked readings of any set of notes, each with root,
+      quality, bass, omitted tones, added tones, and a confidence — `C E G A`
+      gives both `C6` and `Am7/C`. Options for exact matches only, a
+      preferred root, and a Forte-name fallback when no chord fits.
+- [ ] **fix:** `detectChord` returns the top reading, so `E G C` is `C/E`
+      (not `Em#5`) and `C E B` is `Cmaj7(no5)` (not `null`).
+- [ ] MIDI numbers are spelled for the chord they form: 70 inside a C7 is
+      B♭, not A♯.
+- [ ] Comparing notes to a chord: which tones are present, missing, added,
+      or altered.
+- [ ] Named sonorities outside stacked thirds: the Italian, French, and
+      German augmented sixths (labelled as such in a key), the split-third
+      chord, quartal and quintal stacks, the So What chord, the Viennese
+      trichord, the Petrushka chord, the mystic chord, the dream chord, and
+      tone clusters. Sets with no established name get their Forte name.
+- [ ] Weighted input: the same scorer takes pitch-class weights as well as
+      exact notes, so audio chroma and MIDI share one recogniser.
+
+**Input handling**
+
+- [ ] MIDI numbers work anywhere a note does — `Note.from(60)`,
+      `detectChord([60, 64, 67])`, `scalesContaining`, `detectKey` — and come
+      back properly spelled. Pitch classes 0–11 work wherever only pitch
+      classes matter.
+- [ ] **fix:** no silent garbage. Today `Note.from(60)` prints `undefined4`
+      and `detectChord([60, 64, 67])` returns `null`. Every entry point
+      checks its input at runtime and throws a message naming the problem,
+      so JavaScript callers without types get the same protection.
+
+**Keys and the circle of fifths**
+
+- [ ] `keyFromSignature(n)`: -3 → E♭ major / C minor.
+- [ ] Enharmonic keys (C♯ ↔ D♭), with the practical spelling suggested for
+      theoretical keys (G♯ major → A♭ major).
+- [ ] `circleOfFifths()`, neighbouring keys, the distance between two keys,
+      and closely related keys.
+- [ ] Nashville number charts, formatted and parsed.
+
+**Harmony analysis**
+
+- [ ] Chromatic chords labelled: borrowed chords, applied dominants and
+      leading-tone chords (V/V, vii°/ii), tritone substitutes, the
+      Neapolitan, augmented sixths.
+- [ ] A short plain-language reason with each label ("♭VII borrowed from
+      the parallel minor").
+
+**Scales and dictionaries**
+
+- [ ] Chinese modes: the five pentatonic modes (gong, shang, jue, zhi, yu)
+      and their heptatonic forms in the qingyue, yayue, and yanyue systems,
+      with pinyin and Chinese-character aliases.
+- [ ] Tags on every chord and scale (pentatonic, bebop, symmetric, Chinese,
+      Japanese, blues, altered, sus, …), filtering by tag, and tags on
+      registered types.
+- [ ] Scale search by degree ("has a ♭3 and a ♯4"), and a note's degree in
+      every scale that contains it.
+
+**Notes and intervals**
+
+- [ ] Every spelling of a pitch, double sharps and flats included.
+- [ ] Interval candidates from a semitone count: 6 → A4 and d5.
+- [ ] Augment or diminish an interval (M3 → A3, P5 → d5), and test whether
+      one is perfect.
+- [ ] `String(interval)` gives `M3`, not `[object Object]`.
+- [ ] **fix:** `scaleDegree("C major", "E")` returns 3 instead of crashing.
+- [ ] Seeded random notes, intervals, chords, and scales in a range, for ear
+      trainers and exercises.
+
+**Notation**
+
+- [ ] Chord symbols in scores: MusicXML `<harmony>` and ABC `"Cmaj7"`
+      annotations, read and written — what makes a lead sheet possible.
+- [ ] Several parts and voices in the score model: melody with tab, melody
+      with bass, piano left and right hand.
+- [ ] Key, time-signature, and tempo changes mid-score; rehearsal and
+      section marks; lyrics.
+- [ ] A tab staff in MusicXML, and plain-text tab.
+
+**MIDI**
+
+- [ ] Program changes read and written per track and channel, so a backing
+      track plays bass on bass and drums on drums.
+- [ ] The sustain pedal (CC64) applied on read, so piano performances
+      analyse with their real note lengths; other controllers kept and
+      written back.
+- [ ] Key-signature, marker, and lyric events, and every time-signature
+      change rather than only the first.
+
+**Fretted instruments**
+
+- [ ] A fretboard model: guitar (standard, drop D, DADGAD, 7-string), bass,
+      ukulele, any custom tuning, capo.
+- [ ] Tab fingering: a playable string and fret for every note, keeping hand
+      movement small.
+- [ ] Chord shapes for any chord symbol on any fretted instrument, ready to
+      draw as chord diagrams.
+- [ ] Capo and key suggestions that make a song easiest to play.
+
+**Audio**
+
+- [ ] Tempo estimation, beat tracking, downbeats, and a meter estimate.
+- [ ] Quantizing to detected beats, for a grid whose tempo drifts.
+- [ ] A beat-aligned, smoothed chord timeline from audio.
+- [ ] Key and key changes from audio.
+- [ ] Harmonic/percussive separation, to analyse chords, key, and melody
+      without the drums.
+- [ ] The predominant melody of a full mix.
+- [ ] Tuning detection: the reference pitch (A=432, 440, a detuned tape) and
+      how far a recording sits from 12-tone equal temperament.
+- [ ] Song structure: the sections of a recording.
+- [ ] Polyphonic transcription from harmonic templates, with no trained
+      model; marked experimental.
+- [ ] Mono downmix, resampling, WAV read and write, and a simple synth that
+      renders a note stream to samples.
+
+**Testing**
+
+- [ ] A question corpus: real questions ("what chord is E G C?", "what key
+      has three flats?"), each answered with the call a newcomer would write
+      first. It catches features that exist but are hard to reach, or that
+      answer wrongly when called the obvious way.
+
 ## Not planned
 
-- Audio capture and **polyphonic** transcription. These need platform APIs or a
-  trained model and belong in the app that feeds notes into this library, which
-  keeps the core symbolic and dependency-free.
+- Audio capture, and polyphonic transcription with a trained model. These
+  need platform APIs or model weights and belong in the app that feeds notes
+  into this library, which keeps the core dependency-free. (Template-based
+  polyphonic transcription is in Phase 11.)
+- A command-line tool. An MCP server, as its own package after 3.3.0, covers
+  agents and non-JavaScript callers.
+- Piano-key numbers as the core model. Spelled pitches stay the core because
+  spelling and non-12-TET tunings depend on them; numbers are accepted as
+  input instead.
+- Invented names for unnamed pitch-class sets. Forte names are the standard.
 
 Have a request or a correction? Open an issue:
 https://github.com/Zachacious/MusicTheoryJS/issues
