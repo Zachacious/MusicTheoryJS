@@ -73,6 +73,15 @@ Or the local server:
 claude mcp add musictheory -- npx -y musictheoryjs-mcp
 ```
 
+If you also write code with the library, install the plugin instead. It adds
+the hosted server together with the `musictheoryjs` Agent Skill, which keeps
+Claude on the library's current API:
+
+```bash
+/plugin marketplace add Zachacious/musictheory-mcp
+/plugin install musictheoryjs@musictheoryjs
+```
+
 ### VS Code
 
 Run **Chat: Open Customizations**, go to **MCP Servers → Add Server**, choose
