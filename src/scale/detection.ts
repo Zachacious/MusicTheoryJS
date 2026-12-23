@@ -11,6 +11,7 @@
 import {
   type EnharmonicPreference,
   Note,
+  type NoteInput,
   type NoteLike,
 } from "../note/note.js";
 import {
@@ -93,7 +94,7 @@ function templateMasks(): readonly MaskedScale[] {
  * ```
  */
 export function detectScales(
-  notes: ReadonlyArray<Note | NoteLike | string>,
+  notes: ReadonlyArray<NoteInput>,
   options: ScaleDetectionOptions = {}
 ): ScaleMatch[] {
   const parsed = notes.map((n) => Note.from(n));
@@ -176,7 +177,7 @@ function subsetMatches(
  * ```
  */
 export function scalesContaining(
-  notes: ReadonlyArray<Note | NoteLike | string>,
+  notes: ReadonlyArray<NoteInput>,
   options: Omit<ScaleDetectionOptions, "match"> = {}
 ): ScaleMatch[] {
   return detectScales(notes, { ...options, match: "subset" });

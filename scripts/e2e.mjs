@@ -31,6 +31,13 @@ import { intervalClassVector } from "musictheoryjs/analysis";
 import { cqtChroma, detectPitch } from "musictheoryjs/audio";
 // Subpath entries
 import { parseChordSymbol } from "musictheoryjs/chord";
+import {
+  chordShapes,
+  formatChordShape,
+  renderTab,
+  suggestCapo,
+  tabFingering,
+} from "musictheoryjs/fretboard";
 import { fromMusicXML, toABC, toMusicXML } from "musictheoryjs/notation";
 import {
   durationName,
@@ -131,6 +138,20 @@ assert.ok(
   Math.abs(justDeviations()[4].difference - 13.69) < 0.1,
   "12-TET third vs just"
 );
+
+// --- Fretboard (via subpath) ---
+assert.equal(formatChordShape(chordShapes("C")[0]), "x32010", "open C shape");
+assert.equal(
+  formatChordShape(chordShapes("C", { instrument: "ukulele" })[0]),
+  "0003",
+  "ukulele C shape"
+);
+assert.equal(
+  renderTab(tabFingering(["E4", "F4", "G4"])).split("\n")[0],
+  "e|-0-1-3-|",
+  "tab top line"
+);
+assert.equal(suggestCapo(["G", "C", "D"])[0].capo, 0, "no capo for G C D");
 
 // --- Audio DSP ---
 assert.equal(detectNote(sine(440, 4096), 44100)?.toString(), "A4", "YIN A4");

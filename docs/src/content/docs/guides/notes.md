@@ -169,6 +169,39 @@ sortNotesUnique(["G4", "C4", "G4"]).map(String); // ["C4","G4"]
 sortNotesUnique(["C#4", "Db4"]).length;          // 2 — both kept
 ```
 
+## MIDI numbers and spellings
+
+Anywhere a note is accepted, a MIDI number works too (spelled with sharps,
+or for the chord it forms in chord recognition). `noteSpellings` lists every
+way to write a pitch.
+
+```ts
+import { Note, noteSpellings, randomNotes } from "musictheoryjs";
+
+Note.from(61).toString();              // "C#4"
+noteSpellings("C4").map(String);       // ["C4", "B#3", "Dbb4"]
+randomNotes(4, { seed: 7, scale: "C4 major" }).map(String); // the same four notes every run
+```
+
+The random pickers (`randomNote`, `randomNotes`, `randomInterval`,
+`randomChord`, `randomScale`, `randomKey`) take a `seed` so exercises and
+tests repeat exactly.
+
+## German and fixed-do names
+
+```ts
+import { formatNoteIn, parseNoteIn } from "musictheoryjs";
+
+formatNoteIn("Bb3", "german");                   // "B3"   (B♭ is B, B is H)
+formatNoteIn("F#4", "german", { octave: false }); // "Fis"
+formatNoteIn("G#4", "solfege");                  // "Sol#4"
+parseNoteIn("H3", "german").toString();          // "B3"
+parseNoteIn("Ré♭", "solfege").toString();        // "Db4"
+```
+
+For movable-do syllables relative to a key, see `solfege` in
+[Keys & harmony](/guides/keys/).
+
 ## Try it live
 
 Edit and run — `log` prints, `play` sounds the notes:

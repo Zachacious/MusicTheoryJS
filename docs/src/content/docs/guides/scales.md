@@ -245,6 +245,40 @@ tokenizeScaleName("C4 melodic minor");  // ["C4", "melodic minor"]
 tokenizeScaleName("dorian");            // ["", "dorian"]
 ```
 
+## Chinese modes
+
+The five pentatonic modes — gong 宫, shang 商, jue 角, zhi 徵, yu 羽 — and
+their heptatonic forms in the qingyue 清乐, yayue 雅乐, and yanyue 燕乐
+systems are names for templates the dictionary already has, so they detect
+and transpose like any scale. Pinyin (with or without tone marks) and
+Chinese characters both work.
+
+```ts
+Scale.from("C4", "gong").noteNames();      // ["C4", "D4", "E4", "G4", "A4"]
+Scale.from("D4", "shang").noteNames();     // ["D4", "E4", "G4", "A4", "C5"]
+Scale.from("C4", "yayueGong").noteNames(); // ["C4", "D4", "E4", "F#4", "G4", "A4", "B4"]
+Scale.from("C4", "宫").noteNames()[2];      // "E4"
+```
+
+## Tags and search by degree
+
+Every scale is tagged by size, family, and tradition, and the dictionary
+can be searched by the degrees a scale contains:
+
+```ts
+import { scaleTags, scaleTypesByTag, scalesWithDegrees, noteDegreeInScales, scaleDegree } from "musictheoryjs";
+
+scaleTags("dorian");               // ["heptatonic", "minor", "diatonic"]
+scaleTypesByTag("japanese");       // ["yo", "hirajoshi", "insen", "iwato", "kumoi", "kumoijoshi", "ichikosucho"]
+scalesWithDegrees(["b3", "#4"]).slice(0, 3); // ["locrian", "halfDiminished", "altered"]
+noteDegreeInScales("Eb", "C").slice(0, 3).map((m) => [m.name, m.degree]);
+// [["dorian", 3], ["phrygian", 3], ["minor", 3]]
+scaleDegree("C major", "E");       // 3
+```
+
+Matching is by pitch class unless you pass `exact: true`, so `"#4"` also
+finds scales spelled with a ♭5.
+
 ## Try it live
 
 ```ts live

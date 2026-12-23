@@ -7,6 +7,7 @@
  * The library never touches audio itself — it works on these symbolic events.
  */
 
+import type { NoteInput } from "../note/note.js";
 import type { Note, NoteLike } from "../note/note.js";
 
 /**
@@ -31,7 +32,7 @@ export type NoteStream = readonly NoteEvent[];
  * string like `"C#4"` — no class construction required.
  */
 export interface NoteEventInput {
-  readonly pitch: Note | NoteLike | string;
+  readonly pitch: NoteInput;
   readonly start: number;
   readonly duration: number;
   /** Optional MIDI-style velocity (0–127). */

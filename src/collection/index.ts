@@ -121,3 +121,6 @@ export function shuffle<T>(
   }
   return out;
 }
+
+export * from "./random.js";
+export * from "./tags.js";

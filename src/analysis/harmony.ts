@@ -7,6 +7,7 @@
 import type { Chord } from "../chord/chord.js";
 import { Key, type KeyLike } from "../key/key.js";
 import { type ChordSpan, onsetTimes, segmentChords } from "./chords.js";
+import { type ChordFunction, chordFunction } from "./function.js";
 import { detectKey, pitchClassWeightsFromStream } from "./key.js";
 import type { NoteStreamInput } from "./types.js";
 
@@ -75,6 +76,10 @@ export function harmonicRhythm(spans: ReadonlyArray<ChordSpan>): {
 /** A fully labelled harmonic timeline entry. */
 export interface AnalyzedSpan extends ChordSpan {
   readonly roman: string | null;
+  /** What the chord does in the key — applied dominant, borrowed chord,
+   * Neapolitan, … — with a figured numeral and a reason; `null` for spans
+   * without a chord. The next chord is used to confirm resolutions. */
+  readonly function: ChordFunction | null;
 }
 
 /** The result of {@link analyzeHarmony}. */
@@ -87,7 +92,23 @@ export interface HarmonicAnalysis {
 /**
  * End-to-end harmonic analysis of a note stream: detect the key (unless one is
  * given), segment into chords (by note onsets unless boundaries are given),
- * label each with a Roman numeral, and locate cadences.
+ * label each with a Roman numeral and its function in the key (see
+ * {@link chordFunction}), and locate cadences.
+ *
+ * @example
+ * ```ts
+ * import { analyzeHarmony } from "musictheoryjs";
+ * const at = (start, pitches) => pitches.map((pitch) => ({ pitch, start, duration: 1 }));
+ * const stream = [
+ *   ...at(0, ["C4", "E4", "G4"]),
+ *   ...at(1, ["D4", "F#4", "A4", "C5"]),
+ *   ...at(2, ["G3", "B3", "D4", "F4"]),
+ *   ...at(3, ["C4", "E4", "G4"]),
+ * ];
+ * const { timeline } = analyzeHarmony(stream, { key: "C major" });
+ * timeline.map((s) => s.function?.roman); // => ["I", "V7/V", "V7", "I"]
+ * timeline[1].function?.explanation; // => "V7/V: a secondary dominant, the V7 of V, resolving to it"
+ * ```
  */
 export function analyzeHarmony(
   stream: NoteStreamInput,
@@ -102,12 +123,17 @@ export function analyzeHarmony(
 
   const maxEnd = stream.reduce((m, e) => Math.max(m, e.start + e.duration), 0);
   const boundaries = options.boundaries ?? [...onsetTimes(stream), maxEnd];
-  const spans = segmentChords(stream, boundaries);
+  const spans = segmentChords(stream, boundaries, { key });
 
-  const timeline: AnalyzedSpan[] = spans.map((s) => ({
-    ...s,
-    roman: s.chord ? key.romanNumeral(s.chord) : null,
-  }));
+  const timeline: AnalyzedSpan[] = spans.map((s, i) => {
+    const next =
+      spans.slice(i + 1).find((n) => n.chord !== null)?.chord ?? null;
+    return {
+      ...s,
+      roman: s.chord ? key.romanNumeral(s.chord) : null,
+      function: s.chord ? chordFunction(s.chord, key, { next }) : null,
+    };
+  });
   const chords = spans
     .map((s) => s.chord)
     .filter((c): c is Chord => c !== null);

@@ -16,7 +16,9 @@ import {
   bpmToTempo,
   tempoToBpm,
 } from "../midi/convert.js";
-import type { MidiFile, MidiNote } from "../midi/types.js";
+import { type ProgramLike, gmProgram } from "../midi/programs.js";
+import { applySustain } from "../midi/sustain.js";
+import type { MidiFile, MidiNote, MidiTrack } from "../midi/types.js";
 import type { Score, ScoreEvent } from "../notation/score.js";
 import { type EnharmonicPreference, Note } from "../note/note.js";
 import {
@@ -81,7 +83,9 @@ function beatSeconds(beat: number, points: readonly TempoPoint[]): number {
  * A beat-timed stream as a single-track {@link MidiFile}. Beats convert to
  * ticks exactly (`beat × ppq`); the tempo — a BPM, or a {@link TempoPoint}
  * map for music that speeds up or slows down — only stamps the file's
- * playback speed. Events must not start before time zero.
+ * playback speed. Events must not start before time zero. `program` (a
+ * number 0–127 or a General MIDI name) sets the channel's instrument with a
+ * program change at tick 0.
  *
  * @example
  * ```ts
@@ -90,6 +94,8 @@ function beatSeconds(beat: number, points: readonly TempoPoint[]): number {
  * file.tracks[0]?.notes.map((n) => n.start); // => [0, 480]
  * file.tracks[0]?.notes[0]?.duration; // => 480
  * file.tempo; // => 428571
+ * const bass = sequenceToMidi(melody(["C2"], "w"), { channel: 1, program: "fretless bass" });
+ * bass.tracks[0]?.programs; // => [{ tick: 0, channel: 1, program: 35 }]
  * ```
  */
 export function sequenceToMidi(
@@ -105,6 +111,8 @@ export function sequenceToMidi(
     velocity?: number;
     /** Track name meta event. */
     name?: string;
+    /** Instrument for the channel, written as a program change at tick 0. */
+    program?: ProgramLike;
   } = {}
 ): MidiFile {
   const ppq = options.ppq ?? DEFAULT_PPQ;
@@ -124,8 +132,15 @@ export function sequenceToMidi(
       channel,
     };
   });
-  const track =
-    options.name === undefined ? { notes } : { name: options.name, notes };
+  const track: MidiTrack = {
+    ...(options.name === undefined ? {} : { name: options.name }),
+    notes,
+    ...(options.program === undefined
+      ? {}
+      : {
+          programs: [{ tick: 0, channel, program: gmProgram(options.program) }],
+        }),
+  };
   const points =
     options.tempoMap === undefined
       ? undefined
@@ -152,7 +167,9 @@ export function sequenceToMidi(
 /**
  * A parsed MIDI file as a beat-timed stream: ticks divide by the file's PPQ,
  * so the result is tempo-independent (unlike `midiToNoteStream`, which
- * gives seconds). All tracks merge unless `track` picks one.
+ * gives seconds). All tracks merge unless `track` picks one. Pass
+ * `sustain: true` to lengthen notes held by the sustain pedal first (see
+ * `applySustain`).
  *
  * @example
  * ```ts
@@ -160,12 +177,31 @@ export function sequenceToMidi(
  * const back = midiToSequence(sequenceToMidi(melody(["C4", "E4"], "q")));
  * back.map((e) => e.start); // => [0, 1]
  * back.map((e) => e.pitch.toString()); // => ["C4", "E4"]
+ * const pedalled = {
+ *   format: 0,
+ *   ppq: 480,
+ *   tracks: [{
+ *     notes: [{ note: 60, start: 0, duration: 240, velocity: 80, channel: 0 }],
+ *     controllers: [
+ *       { tick: 0, channel: 0, controller: 64, value: 127 },
+ *       { tick: 960, channel: 0, controller: 64, value: 0 },
+ *     ],
+ *   }],
+ * };
+ * midiToSequence(pedalled)[0]?.duration; // => 0.5
+ * midiToSequence(pedalled, { sustain: true })[0]?.duration; // => 2
  * ```
  */
 export function midiToSequence(
-  file: MidiFile,
-  options: { track?: number; prefer?: EnharmonicPreference } = {}
+  input: MidiFile,
+  options: {
+    track?: number;
+    prefer?: EnharmonicPreference;
+    /** Apply the sustain pedal (CC64) to note lengths. Default false. */
+    sustain?: boolean;
+  } = {}
 ): NoteStream {
+  const file = options.sustain ? applySustain(input) : input;
   const tracks =
     options.track !== undefined
       ? [file.tracks[options.track]].filter(Boolean)

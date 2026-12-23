@@ -17,7 +17,7 @@ import {
 } from "../interval/interval.js";
 import { type IntervalLike, asInterval } from "../interval/parse.js";
 import { mod } from "../math/index.js";
-import { Note, type NoteLike } from "../note/note.js";
+import { Note, type NoteInput, type NoteLike } from "../note/note.js";
 import { tryParseNote } from "../pitch/parse.js";
 import { chroma } from "../pitch/spelled.js";
 import { scaleChord } from "../scale/harmony.js";
@@ -50,7 +50,7 @@ const VARIANT_TEMPLATES: Readonly<Record<MinorVariant, string>> = {
 
 /** A key described as plain data. `mode` defaults to major. */
 export interface KeySpec {
-  readonly tonic: Note | NoteLike | string;
+  readonly tonic: NoteInput;
   readonly mode?: Mode;
 }
 
@@ -155,17 +155,17 @@ export class Key {
   readonly mode: Mode;
   readonly scale: Scale;
 
-  constructor(tonic: Note | NoteLike | string, mode: Mode = "major") {
+  constructor(tonic: NoteInput, mode: Mode = "major") {
     this.tonic = Note.from(tonic);
     this.mode = mode;
     this.scale = Scale.from(this.tonic, mode);
   }
 
-  static major(tonic: Note | NoteLike | string): Key {
+  static major(tonic: NoteInput): Key {
     return new Key(tonic, "major");
   }
 
-  static minor(tonic: Note | NoteLike | string): Key {
+  static minor(tonic: NoteInput): Key {
     return new Key(tonic, "minor");
   }
 
@@ -202,7 +202,7 @@ export class Key {
    * never Gb); chromatic notes follow the key's harmonic chromatic scale
    * (in C major, G# respells to Ab; in A minor, the leading tone stays G#).
    */
-  respell(note: Note | NoteLike | string): Note {
+  respell(note: NoteInput): Note {
     const n = Note.from(note);
     const relativePc = mod(n.pitchClass - this.tonic.pitchClass, 12);
     const spelled = transpose(
@@ -586,7 +586,7 @@ export function secondaryDominants(k: KeyLike): (Chord | null)[] {
  * respellInKey("A#3", "F major").toString(); // => "Bb3"
  * ```
  */
-export function respellInKey(note: Note | NoteLike | string, k: KeyLike): Note {
+export function respellInKey(note: NoteInput, k: KeyLike): Note {
   return Key.from(k).respell(note);
 }
 

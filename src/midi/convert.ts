@@ -13,6 +13,8 @@ import type {
 } from "../analysis/types.js";
 import { type EnharmonicPreference, Note } from "../note/note.js";
 import { type TimeSignatureLike, asTimeSignature } from "../rhythm/meter.js";
+import { type ProgramLike, gmProgram } from "./programs.js";
+import { applySustain } from "./sustain.js";
 import type { MidiFile, MidiNote, MidiTempoEvent } from "./types.js";
 
 /** Default MIDI tempo: 500000 µs/quarter = 120 BPM. */
@@ -58,12 +60,19 @@ function tickSeconds(
  * Convert a parsed MIDI file to a {@link NoteStream} in seconds, spelling each
  * note. A file with tempo changes is integrated over its tempo map, so times
  * stay honest through a ritardando. By default all tracks are merged; pass
- * `track` to take just one.
+ * `track` to take just one. Pass `sustain: true` to lengthen notes held by
+ * the sustain pedal first (see `applySustain`).
  */
 export function midiToNoteStream(
-  file: MidiFile,
-  options: { track?: number; prefer?: EnharmonicPreference } = {}
+  input: MidiFile,
+  options: {
+    track?: number;
+    prefer?: EnharmonicPreference;
+    /** Apply the sustain pedal (CC64) to note lengths. Default false. */
+    sustain?: boolean;
+  } = {}
 ): NoteStream {
+  const file = options.sustain ? applySustain(input) : input;
   const map = file.tempoMap;
   let toSeconds: (tick: number) => number;
   if (map !== undefined && map.length > 1) {
@@ -97,7 +106,9 @@ export function midiToNoteStream(
  * Convert a {@link NoteStream} (seconds) to a single-track {@link MidiFile}.
  * Times are quantised to ticks at the chosen PPQ; every note lasts at least one
  * tick. Pass `timeSignature` (`"6/8"`, `[3, 4]`, or an object) to stamp a
- * time-signature meta event on the file.
+ * time-signature meta event on the file, and `program` (a number 0–127 or a
+ * General MIDI name such as `"acoustic bass"`) to set the channel's
+ * instrument with a program change at tick 0.
  */
 export function noteStreamToMidi(
   stream: NoteStreamInput,
@@ -106,6 +117,8 @@ export function noteStreamToMidi(
     tempo?: number;
     channel?: number;
     timeSignature?: TimeSignatureLike;
+    /** Instrument for the channel, written as a program change at tick 0. */
+    program?: ProgramLike;
   } = {}
 ): MidiFile {
   const ppq = options.ppq ?? DEFAULT_PPQ;
@@ -121,7 +134,21 @@ export function noteStreamToMidi(
     channel,
   }));
 
-  const file: MidiFile = { format: 0, ppq, tempo, tracks: [{ notes }] };
+  const file: MidiFile = {
+    format: 0,
+    ppq,
+    tempo,
+    tracks: [
+      options.program === undefined
+        ? { notes }
+        : {
+            notes,
+            programs: [
+              { tick: 0, channel, program: gmProgram(options.program) },
+            ],
+          },
+    ],
+  };
   return options.timeSignature === undefined
     ? file
     : { ...file, timeSignature: asTimeSignature(options.timeSignature) };

@@ -231,9 +231,20 @@ export type CanonicalScaleName = BuiltinCanonicalScaleName | (string & {});
 /** Names of all built-in scale templates, aliases included. */
 export type BuiltinScaleName =
   | CanonicalScaleName
+  | ChineseModeName
   | (Def extends readonly [unknown, unknown, ...infer A]
       ? A[number] & string
       : never);
+
+/** The camelCase names of the Chinese modes (see {@link CHINESE_MODES}),
+ * listed for autocomplete; their other aliases are accepted as strings. */
+export type ChineseModeName =
+  | "gong"
+  | "shang"
+  | "jue"
+  | "zhi"
+  | "yu"
+  | `${"qingyue" | "yayue" | "yanyue"}${"Gong" | "Shang" | "Jue" | "Zhi" | "Yu"}`;
 
 /**
  * A scale-template name. Every built-in name is suggested by autocomplete, but
@@ -241,6 +252,65 @@ export type BuiltinScaleName =
  * runtime — the dictionary is open, so the type is too.
  */
 export type ScaleName = BuiltinScaleName | (string & {});
+
+/**
+ * The scale-tag vocabulary. Every built-in scale carries tags from these
+ * groups:
+ *
+ * - Size, derived from the note count: `"tritonic"` (3) … `"pentatonic"`,
+ *   `"hexatonic"`, `"heptatonic"`, `"octatonic"`, `"nonatonic"`,
+ *   `"decatonic"`, `"hendecatonic"`, `"dodecatonic"` (12).
+ * - Third, derived for scales of up to eight notes: `"major"` when the
+ *   scale has a major third and no minor third, `"minor"` for the reverse.
+ *   Spelled thirds count, so lydian ♯2's augmented second is not a minor
+ *   third. A few scales add the tag by
+ *   hand where a passing tone hides it (bebop minor is `"minor"`).
+ * - `"symmetric"`, derived: the pitch-class set repeats at some interval
+ *   smaller than an octave (whole tone, diminished, augmented, …).
+ * - Family: `"diatonic"` (the seven modes of the major scale),
+ *   `"melodic-minor"`, `"harmonic-minor"`, `"harmonic-major"`, and
+ *   `"double-harmonic"` (the scale and its modes), `"messiaen"` (modes of
+ *   limited transposition), `"bebop"`, `"blues"`.
+ * - Use: `"jazz"` (the chord-scale vocabulary of jazz improvisation),
+ *   `"altered"` (scales for altered dominants).
+ * - Tradition: `"chinese"`, `"japanese"`, `"indian"`, `"indonesian"`,
+ *   `"vietnamese"`, `"middle-eastern"`, `"spanish"`, `"eastern-european"`.
+ *
+ * Any string is accepted, since {@link addScaleType} can add new tags.
+ */
+export type ScaleTag =
+  | "tritonic"
+  | "tetratonic"
+  | "pentatonic"
+  | "hexatonic"
+  | "heptatonic"
+  | "octatonic"
+  | "nonatonic"
+  | "decatonic"
+  | "hendecatonic"
+  | "dodecatonic"
+  | "major"
+  | "minor"
+  | "symmetric"
+  | "diatonic"
+  | "melodic-minor"
+  | "harmonic-minor"
+  | "harmonic-major"
+  | "double-harmonic"
+  | "messiaen"
+  | "bebop"
+  | "blues"
+  | "jazz"
+  | "altered"
+  | "chinese"
+  | "japanese"
+  | "indian"
+  | "indonesian"
+  | "vietnamese"
+  | "middle-eastern"
+  | "spanish"
+  | "eastern-european"
+  | (string & {});
 
 /** One scale-dictionary entry. */
 export interface ScaleDefinition {
@@ -250,18 +320,180 @@ export interface ScaleDefinition {
   readonly intervals: ScaleTemplate;
   /** Other accepted names, e.g. `"melodic minor"`. */
   readonly aliases: readonly string[];
+  /** Extra tags given to {@link addScaleType}. Built-ins carry none here;
+   * `scaleTags` adds the tags every scale earns (size, third, symmetry,
+   * family, tradition). */
+  readonly tags?: readonly ScaleTag[];
 }
+
+/** The five pentatonic modes, in pentatonic order from the tonic 宫. */
+const CHINESE_MODE_NAMES = [
+  // [pinyin, with tone mark, simplified, traditional]
+  ["gong", "gōng", "宫", "宮"],
+  ["shang", "shāng", "商", "商"],
+  ["jue", "jué", "角", "角"],
+  ["zhi", "zhǐ", "徵", "徵"],
+  ["yu", "yǔ", "羽", "羽"],
+] as const;
+
+/** The three heptatonic systems: [pinyin, with tone marks, simplified,
+ * traditional, the template of each mode gong…yu]. */
+const CHINESE_SYSTEMS = [
+  // 清乐: the pentatonic plus 清角 (4) and 变宫 (7).
+  [
+    "qingyue",
+    "qīngyuè",
+    "清乐",
+    "清樂",
+    ["major", "dorian", "phrygian", "mixolydian", "minor"],
+  ],
+  // 雅乐: the pentatonic plus 变徵 (♯4) and 变宫 (7).
+  [
+    "yayue",
+    "yǎyuè",
+    "雅乐",
+    "雅樂",
+    ["lydian", "mixolydian", "minor", "major", "dorian"],
+  ],
+  // 燕乐: the pentatonic plus 清角 (4) and 闰 (♭7).
+  [
+    "yanyue",
+    "yànyuè",
+    "燕乐",
+    "燕樂",
+    ["mixolydian", "minor", "locrian", "dorian", "phrygian"],
+  ],
+] as const;
+
+/** The pentatonic Chinese modes are rotations of the major pentatonic. */
+const CHINESE_PENTATONIC_TEMPLATES = [
+  "majorPentatonic",
+  "egyptian",
+  "malkosRaga",
+  "yo",
+  "minorPentatonic",
+] as const;
+
+/** A Chinese mode: its system, mode, and the template it names. */
+export interface ChineseMode {
+  /** `"pentatonic"`, or the heptatonic system it belongs to. */
+  readonly system: "pentatonic" | "qingyue" | "yayue" | "yanyue";
+  /** The mode's tonic degree in the pentatonic: gong, shang, jue, zhi, yu. */
+  readonly mode: "gong" | "shang" | "jue" | "zhi" | "yu";
+  /** The camelCase alias, e.g. `"gong"`, `"yayueShang"`. */
+  readonly name: string;
+  /** The name in Chinese characters (simplified), e.g. `"雅乐商调式"`. */
+  readonly hanzi: string;
+  /** The canonical template it is an alias of, e.g. `"mixolydian"`. */
+  readonly scale: BuiltinCanonicalScaleName;
+}
+
+function capitalize(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/**
+ * The 20 Chinese modes: the five pentatonic modes (宫 gong, 商 shang, 角
+ * jue, 徵 zhi, 羽 yu) and the five modes of each heptatonic system — 清乐
+ * qingyue (adds 清角, the fourth, and 变宫, the major seventh), 雅乐 yayue
+ * (adds 变徵, the raised fourth, and 变宫), and 燕乐 yanyue (adds 清角 and
+ * 闰, the minor seventh). Each is an alias of the template with the same
+ * intervals, so `Scale.from("D", "yayueShang")` is D mixolydian spelled as
+ * such. Every mode answers to its camelCase name, a spaced pinyin name with
+ * and without tone marks, and its name in simplified and traditional
+ * characters, with or without 调式.
+ *
+ * @example
+ * ```ts
+ * import { CHINESE_MODES, Scale } from "musictheoryjs";
+ * CHINESE_MODES.length; // => 20
+ * CHINESE_MODES.find((m) => m.name === "yayueGong")?.scale; // => "lydian"
+ * CHINESE_MODES.find((m) => m.name === "yanyueGong")?.hanzi; // => "燕乐宫调式"
+ * Scale.from("C4", "徵").noteNames(); // => ["C4","D4","F4","G4","A4"]
+ * Scale.from("C4", "雅乐宫").noteNames(); // => ["C4","D4","E4","F#4","G4","A4","B4"]
+ * Scale.from("D4", "qīngyuè shāng").noteNames(); // => ["D4","E4","F4","G4","A4","B4","C5"]
+ * ```
+ */
+export const CHINESE_MODES: readonly ChineseMode[] = [
+  ...CHINESE_MODE_NAMES.map(
+    ([mode, , simplified], i): ChineseMode => ({
+      system: "pentatonic",
+      mode,
+      name: mode,
+      hanzi: `${simplified}调式`,
+      scale: CHINESE_PENTATONIC_TEMPLATES[i] as BuiltinCanonicalScaleName,
+    })
+  ),
+  ...CHINESE_SYSTEMS.flatMap(([system, , systemHanzi, , templates]) =>
+    CHINESE_MODE_NAMES.map(
+      ([mode, , simplified], i): ChineseMode => ({
+        system,
+        mode,
+        name: `${system}${capitalize(mode)}`,
+        hanzi: `${systemHanzi}${simplified}调式`,
+        scale: templates[i] as BuiltinCanonicalScaleName,
+      })
+    )
+  ),
+];
+
+/** Every alias each Chinese mode adds to its template. */
+function chineseAliases(): Map<string, string[]> {
+  const byTemplate = new Map<string, string[]>();
+  const add = (template: string, names: readonly string[]) => {
+    const list = byTemplate.get(template) ?? [];
+    for (const n of names) if (!list.includes(n)) list.push(n);
+    byTemplate.set(template, list);
+  };
+  CHINESE_MODE_NAMES.forEach(([mode, toned, simplified, traditional], i) => {
+    add(CHINESE_PENTATONIC_TEMPLATES[i] as string, [
+      mode,
+      `chinese${capitalize(mode)}`,
+      `chinese ${mode}`,
+      toned,
+      simplified,
+      traditional,
+      `${simplified}调式`,
+      `${traditional}調式`,
+    ]);
+  });
+  for (const [
+    system,
+    systemToned,
+    systemSimp,
+    systemTrad,
+    templates,
+  ] of CHINESE_SYSTEMS) {
+    CHINESE_MODE_NAMES.forEach(([mode, toned, simplified, traditional], i) => {
+      add(templates[i] as string, [
+        `${system}${capitalize(mode)}`,
+        `${system} ${mode}`,
+        `${systemToned} ${toned}`,
+        `${systemSimp}${simplified}`,
+        `${systemSimp}${simplified}调式`,
+        `${systemTrad}${traditional}`,
+        `${systemTrad}${traditional}調式`,
+      ]);
+    });
+  }
+  return byTemplate;
+}
+
+const CHINESE_ALIASES = chineseAliases();
 
 /**
  * Every built-in scale, in dictionary order. Detection walks these (one entry
  * per scale, however many aliases it has).
  */
 const BUILTIN_DEFINITIONS: readonly ScaleDefinition[] = DEFS.map(
-  ([name, intervals, ...aliases]) => ({
-    name,
-    intervals: intervals.split(" ").map(parseInterval),
-    aliases,
-  })
+  ([name, intervals, ...aliases]) => {
+    const template = intervals.split(" ").map(parseInterval);
+    return {
+      name,
+      intervals: template,
+      aliases: [...aliases, ...(CHINESE_ALIASES.get(name) ?? [])],
+    };
+  }
 );
 
 /**
@@ -348,7 +580,8 @@ export function isScaleName(name: string): name is ScaleName {
  *
  * Intervals may be spelled names (`"P1 M2 m3"`), an array of them, or an array
  * of semitone offsets from the tonic; spelling the intervals gives the scale
- * correctly spelled notes.
+ * correctly spelled notes. `tags` are added to the ones derived from the
+ * intervals (size, third, symmetry — see {@link ScaleTag}).
  *
  * @throws when the name or any alias is already taken — dictionaries silently
  *   overwriting each other is worse than a loud failure. Remove first to
@@ -356,9 +589,10 @@ export function isScaleName(name: string): name is ScaleName {
  *
  * @example
  * ```ts
- * import { addScaleType, removeScaleType, Scale, isScaleName } from "musictheoryjs";
- * addScaleType("hexatonicDream", "P1 M2 M3 A4 M6 M7", { aliases: ["dream"] });
+ * import { addScaleType, removeScaleType, Scale, isScaleName, scaleTags } from "musictheoryjs";
+ * addScaleType("hexatonicDream", "P1 M2 M3 A4 M6 M7", { aliases: ["dream"], tags: ["film"] });
  * isScaleName("hexatonicDream"); // => true
+ * scaleTags("dream"); // => ["hexatonic", "major", "film"]
  * Scale.from("C4", "dream").noteNames(); // => ["C4","D4","E4","F#4","A4","B4"]
  * removeScaleType("hexatonicDream");
  * isScaleName("dream"); // => false
@@ -367,13 +601,20 @@ export function isScaleName(name: string): name is ScaleName {
 export function addScaleType(
   name: string,
   intervals: string | ReadonlyArray<string | number>,
-  options: { readonly aliases?: readonly string[] } = {}
+  options: {
+    readonly aliases?: readonly string[];
+    readonly tags?: readonly string[];
+  } = {}
 ): void {
   const aliases = options.aliases ?? [];
+  const template = parseTemplate(intervals);
   const def: ScaleDefinition = {
     name: name as CanonicalScaleName,
-    intervals: parseTemplate(intervals),
+    intervals: template,
     aliases,
+    ...(options.tags !== undefined && options.tags.length > 0
+      ? { tags: options.tags }
+      : {}),
   };
   // Index first: a conflict throws before the definition list is touched, so a
   // rejected registration leaves nothing behind.

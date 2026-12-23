@@ -15,3 +15,5 @@ export * from "./harmony.js";
 export * from "./counterpoint.js";
 export * from "./serial.js";
 export * from "./modulation.js";
+export * from "./sonority.js";
+export * from "./function.js";

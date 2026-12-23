@@ -5,7 +5,7 @@
  */
 
 import { mod } from "../math/index.js";
-import { Note, type NoteLike } from "../note/note.js";
+import { Note, type NoteInput, type NoteLike } from "../note/note.js";
 import { pcsetMask } from "../pitch/pcset.js";
 import { pitchClass as pitchClassOf } from "../pitch/spelled.js";
 
@@ -22,9 +22,7 @@ export type IntervalClassVector = readonly [
 ];
 
 /** The sorted set of distinct pitch classes (0–11) present in `notes`. */
-export function pitchClasses(
-  notes: ReadonlyArray<Note | NoteLike | string>
-): number[] {
+export function pitchClasses(notes: ReadonlyArray<NoteInput>): number[] {
   const set = new Set<number>();
   for (const n of notes) set.add(pitchClassOf(Note.from(n)));
   return [...set].sort((a, b) => a - b);
@@ -44,9 +42,7 @@ export function pitchClasses(
  * pcsetIsSubset(pcsetOf(["D4", "F4"]), pcsetOf(["C4", "D4", "E4", "F4", "G4", "A4", "B4"])); // => true
  * ```
  */
-export function pcsetOf(
-  notes: ReadonlyArray<Note | NoteLike | string>
-): number {
+export function pcsetOf(notes: ReadonlyArray<NoteInput>): number {
   return pcsetMask(notes.map((n) => pitchClassOf(Note.from(n))));
 }
 
@@ -58,7 +54,7 @@ export function pcsetOf(
  * scale's intervallic content.
  */
 export function intervalClassVector(
-  notes: ReadonlyArray<Note | NoteLike | string>
+  notes: ReadonlyArray<NoteInput>
 ): IntervalClassVector {
   const pcs = pitchClasses(notes);
   const v = [0, 0, 0, 0, 0, 0];

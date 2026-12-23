@@ -28,6 +28,7 @@ import { mod } from "../math/index.js";
 import {
   type EnharmonicPreference,
   Note,
+  type NoteInput,
   type NoteLike,
 } from "../note/note.js";
 import { tryParseNote } from "../pitch/parse.js";
@@ -48,7 +49,7 @@ import {
 /** A scale described as plain data: a tonic plus a template name and/or
  * explicit intervals (spelled or named). */
 export interface ScaleSpec {
-  readonly tonic: Note | NoteLike | string;
+  readonly tonic: NoteInput;
   readonly name?: string;
   readonly intervals?: ReadonlyArray<Interval | string>;
 }
@@ -87,11 +88,7 @@ export class Scale {
   readonly intervals: readonly Interval[];
   readonly name: string | undefined;
 
-  constructor(
-    tonic: Note | NoteLike | string,
-    intervals: readonly Interval[],
-    name?: string
-  ) {
+  constructor(tonic: NoteInput, intervals: readonly Interval[], name?: string) {
     this.tonic = Note.from(tonic);
     this.intervals = intervals;
     this.name = name;
@@ -103,18 +100,16 @@ export class Scale {
    * `"C4 major"`, or a `{tonic, name}` / `{tonic, intervals}` object.
    */
   static from(input: ScaleLike): Scale;
-  static from(tonic: Note | NoteLike | string, template: ScaleName): Scale;
-  static from(a: ScaleLike | Note | NoteLike, template?: ScaleName): Scale {
+  static from(tonic: NoteInput, template: ScaleName): Scale;
+  static from(a: ScaleLike | NoteInput, template?: ScaleName): Scale {
     if (template !== undefined) {
-      return new Scale(
-        a as Note | NoteLike | string,
-        scaleTemplate(template),
-        template
-      );
+      return new Scale(a as NoteInput, scaleTemplate(template), template);
     }
     if (a instanceof Scale) return a;
     if (typeof a === "string") return scaleFromString(a);
-    if ("tonic" in a) return scaleFromSpec(a as ScaleSpec);
+    if (typeof a === "object" && a !== null && "tonic" in a) {
+      return scaleFromSpec(a as ScaleSpec);
+    }
     throw new RangeError(
       "Scale.from needs a template name when given a bare tonic"
     );
@@ -127,7 +122,7 @@ export class Scale {
    * `prefer: "flat"` to read 6 semitones as a d5 instead of an A4.
    */
   static fromSemitones(
-    tonic: Note | NoteLike | string,
+    tonic: NoteInput,
     semitones: readonly number[],
     options: { name?: string; prefer?: EnharmonicPreference } = {}
   ): Scale {
@@ -150,9 +145,16 @@ export class Scale {
   /**
    * The note at scale degree `n` (1-based). Degrees beyond the scale size wrap
    * to higher octaves, and degrees below 1 wrap lower — degree 8 is the tonic
-   * one octave up.
+   * one octave up. For the degree number of a note, see
+   * {@link Scale.degreeOf}.
+   * @throws {RangeError} when `n` is not an integer.
    */
   degree(n: number): Note {
+    if (!Number.isInteger(n)) {
+      throw new RangeError(
+        `scale degree must be an integer, got ${typeof n === "number" ? n : JSON.stringify(n)}`
+      );
+    }
     const index = mod(n - 1, this.size);
     const octaveShift = Math.floor((n - 1) / this.size);
     const base = Note.of(
@@ -169,14 +171,14 @@ export class Scale {
   }
 
   /** True if `note`'s pitch class belongs to the scale (octave-agnostic). */
-  contains(note: Note | NoteLike | string): boolean {
+  contains(note: NoteInput): boolean {
     const pc = pitchClassOf(Note.from(note));
     return this.notes.some((n) => n.pitchClass === pc);
   }
 
   /** The 1-based degree whose pitch class matches `note`, or `null` when the
    * note is not in the scale (octave-agnostic). */
-  degreeOf(note: Note | NoteLike | string): number | null {
+  degreeOf(note: NoteInput): number | null {
     const pc = pitchClassOf(Note.from(note));
     const index = this.notes.findIndex((n) => n.pitchClass === pc);
     return index === -1 ? null : index + 1;
@@ -188,7 +190,7 @@ export class Scale {
    * `step("E5", 2)` is G5 and `step("C4", -1)` is B3.
    * @throws {RangeError} when `note` is not in the scale.
    */
-  step(note: Note | NoteLike | string, steps: number): Note {
+  step(note: NoteInput, steps: number): Note {
     const start = Note.from(note);
     const degree = this.degreeOf(start);
     if (degree === null) {
@@ -244,17 +246,11 @@ export class Scale {
  * ```
  */
 export function scale(input: ScaleLike): Scale;
-export function scale(
-  tonic: Note | NoteLike | string,
-  template: ScaleName
-): Scale;
-export function scale(
-  a: ScaleLike | Note | NoteLike,
-  template?: ScaleName
-): Scale {
+export function scale(tonic: NoteInput, template: ScaleName): Scale;
+export function scale(a: ScaleLike | NoteInput, template?: ScaleName): Scale {
   return template === undefined
     ? Scale.from(a as ScaleLike)
-    : Scale.from(a as Note | NoteLike | string, template);
+    : Scale.from(a as NoteInput, template);
 }
 
 /**
@@ -284,17 +280,51 @@ export function scaleNoteNames(s: ScaleLike): string[] {
 }
 
 /**
- * The note at a (1-based, octave-wrapping) degree of any {@link ScaleLike}.
+ * Scale degrees both ways. Given a degree number, the note at that
+ * (1-based, octave-wrapping) degree of any {@link ScaleLike}; given a note,
+ * the note's degree number in the scale, or `null` when the scale does not
+ * contain it (octave-agnostic, matched by pitch class like
+ * {@link Scale.degreeOf}). A number is always read as a degree, so pass a
+ * note name or object to look a note up.
+ * @throws {RangeError} when a degree number is not an integer.
  *
  * @example
  * ```ts
  * import { scaleDegree } from "musictheoryjs";
  * scaleDegree("C4 major", 5).toString(); // => "G4"
  * scaleDegree("C4 major", 8).toString(); // => "C5"
+ * scaleDegree("C major", "E"); // => 3
+ * scaleDegree("D dorian", "C5"); // => 7
+ * scaleDegree("C major", "F#"); // => null
  * ```
  */
-export function scaleDegree(s: ScaleLike, n: number): Note {
-  return Scale.from(s).degree(n);
+export function scaleDegree(s: ScaleLike, n: number): Note;
+export function scaleDegree(s: ScaleLike, note: NoteInput): number | null;
+export function scaleDegree(
+  s: ScaleLike,
+  n: number | NoteInput
+): Note | number | null {
+  const theScale = Scale.from(s);
+  if (typeof n === "number") {
+    return theScale.degree(n);
+  }
+  return theScale.degreeOf(n);
+}
+
+/**
+ * The 1-based degree of a note in any {@link ScaleLike}, or `null` when the
+ * scale does not contain it — see {@link Scale.degreeOf}.
+ *
+ * @example
+ * ```ts
+ * import { scaleDegreeOf } from "musictheoryjs";
+ * scaleDegreeOf("C major", "E4"); // => 3
+ * scaleDegreeOf("A minor", "G"); // => 7
+ * scaleDegreeOf("C major", "Eb"); // => null
+ * ```
+ */
+export function scaleDegreeOf(s: ScaleLike, note: NoteInput): number | null {
+  return Scale.from(s).degreeOf(note);
 }
 
 /**
@@ -307,10 +337,7 @@ export function scaleDegree(s: ScaleLike, n: number): Note {
  * scaleContains("G4 major", "F#2"); // => true
  * ```
  */
-export function scaleContains(
-  s: ScaleLike,
-  note: Note | NoteLike | string
-): boolean {
+export function scaleContains(s: ScaleLike, note: NoteInput): boolean {
   return Scale.from(s).contains(note);
 }
 
@@ -324,11 +351,7 @@ export function scaleContains(
  * scaleStep("C4 major", "C4", -1).toString(); // => "B3"
  * ```
  */
-export function scaleStep(
-  s: ScaleLike,
-  note: Note | NoteLike | string,
-  steps: number
-): Note {
+export function scaleStep(s: ScaleLike, note: NoteInput, steps: number): Note {
   return Scale.from(s).step(note, steps);
 }
 

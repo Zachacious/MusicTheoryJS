@@ -16,12 +16,12 @@ import type {
   NoteStreamInput,
 } from "../analysis/types.js";
 import { type IntervalLike, asInterval } from "../interval/parse.js";
-import { Note, type NoteLike } from "../note/note.js";
+import { Note, type NoteInput, type NoteLike } from "../note/note.js";
 import { type DurationLike, durationBeats } from "../rhythm/duration.js";
 import type { RhythmStep } from "../rhythm/pattern.js";
 
 /** Anything a sequence function accepts as one pitch. */
-export type PitchInput = Note | NoteLike | string;
+export type PitchInput = NoteInput;
 
 const EPS = 1e-9;
 

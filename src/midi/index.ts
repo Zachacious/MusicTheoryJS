@@ -8,3 +8,6 @@ export * from "./reader.js";
 export * from "./writer.js";
 export * from "./convert.js";
 export * from "./retune.js";
+export * from "./programs.js";
+export * from "./sustain.js";
+export * from "./merge.js";

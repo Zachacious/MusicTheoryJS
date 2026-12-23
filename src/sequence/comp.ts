@@ -191,6 +191,8 @@ function nearBass(tone: Note, previous: Note): Note {
  *   (the turnaround).
  *
  * `null` slots rest. Roots land around the double bass's register (octave 2).
+ * Over a slash chord the written bass takes the root's place (`C/E` walks
+ * from E).
  *
  * @example
  * ```ts
@@ -201,6 +203,7 @@ function nearBass(tone: Note, previous: Note): Note {
  * walk.length; // => 8
  * walk[0]?.pitch.toString(); // => "D2"
  * walk[4]?.pitch.toString(); // => "G2"
+ * bassline(["C/E"], { style: "roots" }).map((e) => e.pitch.toString()); // => ["E2"]
  * ```
  */
 export function bassline(
@@ -223,8 +226,9 @@ export function bassline(
   const gate = options.gate ?? 0.95;
   const style = options.style ?? "walking";
   const parsed = chords.map((c) => (c === null ? null : Chord.from(c)));
+  // Over a slash chord the bass plays the written bass, not the root.
   const rootOf = (c: Chord): Note =>
-    Note.from(`${c.root.toString({ octave: false })}2`);
+    Note.from(`${(c.bass ?? c.root).toString({ octave: false })}2`);
 
   const events: NoteEvent[] = [];
   const emit = (pitch: Note, start: number, duration: number): void => {
@@ -245,7 +249,7 @@ export function bassline(
       return;
     }
     if (style === "root-fifth") {
-      const fifth = nearBass(chord.notes[2] ?? (chord.notes[0] as Note), root);
+      const fifth = nearBass(chord.tones[2] ?? (chord.tones[0] as Note), root);
       emit(root, base, span / 2);
       emit(fifth, base + span / 2, span / 2);
       return;
@@ -273,8 +277,8 @@ export function bassline(
       } else {
         // Middle beats alternate the third and fifth, placed near the line.
         const tone =
-          (beat % 2 === 1 ? chord.notes[1] : chord.notes[2]) ??
-          (chord.notes[beat % chord.notes.length] as Note);
+          (beat % 2 === 1 ? chord.tones[1] : chord.tones[2]) ??
+          (chord.tones[beat % chord.tones.length] as Note);
         pitch = nearBass(tone, previous);
       }
       emit(pitch, base + beat, 1);

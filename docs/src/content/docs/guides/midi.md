@@ -129,6 +129,26 @@ secondsPerTick(480, 500000); // seconds per tick at 480 PPQ, 120 BPM
 
 Everything round-trips: `parseMidi(writeMidi(file))` reproduces the notes.
 
+## Instruments, the sustain pedal, and meta events
+
+Parsed files keep program changes and controllers per track, key
+signatures, markers, lyrics, and every time signature (`timeSignatureMap`),
+and write them back. Give a part an instrument when converting a stream,
+and combine parts with `mergeMidi`:
+
+```ts no-run
+import { sequenceToMidi, mergeMidi, writeMidi, gmProgram, applySustain, parseMidi, midiToSequence } from "musictheoryjs";
+
+const bass = sequenceToMidi(bassLine, { bpm: 100, channel: 1, program: "acoustic bass" });
+const keys = sequenceToMidi(chords, { bpm: 100, channel: 0, program: "electric piano 1" });
+writeMidi(mergeMidi(bass, keys));       // one file, two instruments
+gmProgram("acoustic bass");             // 32
+
+// Piano recordings hold notes with the pedal: apply it before analysing.
+midiToSequence(applySustain(parseMidi(bytes)));
+midiToSequence(parseMidi(bytes), { sustain: true }); // the same
+```
+
 ## Try it live
 
 A full write → parse round-trip on real bytes, no file needed:

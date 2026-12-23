@@ -17,21 +17,18 @@ import {
   intervalQuality,
 } from "../interval/interval.js";
 import { mod } from "../math/index.js";
-import { Note, type NoteLike } from "../note/note.js";
+import { Note, type NoteInput, type NoteLike } from "../note/note.js";
 import { Chord, type ChordLike } from "./chord.js";
 
 /** A voicing as the engine accepts it: notes low to high. */
-export type VoicingInput = ReadonlyArray<Note | NoteLike | string>;
+export type VoicingInput = ReadonlyArray<NoteInput>;
 
 /** Options shared by the voice-leading functions. */
 export interface VoiceLeadingOptions {
   /** Number of voices (default 4, allowed 2–8). */
   readonly voices?: number;
   /** Inclusive overall range as [lowest, highest] (default ["E2", "A5"]). */
-  readonly range?: readonly [
-    Note | NoteLike | string,
-    Note | NoteLike | string,
-  ];
+  readonly range?: readonly [NoteInput, NoteInput];
   /** Permit parallel fifths/octaves (default false — they are rejected). */
   readonly allowParallels?: boolean;
   /**
@@ -255,8 +252,8 @@ export function voiceLeadingCost(from: VoicingInput, to: VoicingInput): number {
   let cost = 0;
   for (let i = 0; i < from.length; i++) {
     cost += Math.abs(
-      Note.from(to[i] as Note | NoteLike | string).chroma -
-        Note.from(from[i] as Note | NoteLike | string).chroma
+      Note.from(to[i] as NoteInput).chroma -
+        Note.from(from[i] as NoteInput).chroma
     );
   }
   return cost;

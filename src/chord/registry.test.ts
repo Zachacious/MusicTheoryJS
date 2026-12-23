@@ -93,7 +93,9 @@ describe("removeChordType and resetChordTypes", () => {
 
     expect(isChordQuality("majAdd11s5")).toBe(false);
     expect(CHORD_QUALITIES).not.toContain("majAdd11s5");
-    expect(() => Chord.from("CMadd11#5")).toThrow();
+    // The symbol still reads through modifiers (M + add11 + #5), but no
+    // longer as the removed quality.
+    expect(Chord.from("CMadd11#5").quality).toBeUndefined();
     // The notes still form a chord — rooted on F they are an F minMaj7 — but
     // the removed quality is no longer among the readings.
     expect(detectChord(["C4", "E4", "G#4", "F5"])?.quality).not.toBe(

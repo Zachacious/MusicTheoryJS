@@ -28,6 +28,7 @@ const { scaleFromTuning } = require("musictheoryjs/scale");
 const { barTicks, durationTicks } = require("musictheoryjs/rhythm");
 const { toABC } = require("musictheoryjs/notation");
 const { melody, sequenceToMidi } = require("musictheoryjs/sequence");
+const { chordShapes, fretNote } = require("musictheoryjs/fretboard");
 const { retuneMidi, justIntonation } = require("musictheoryjs");
 
 function sine(freq, n, sr = 44100) {
@@ -100,5 +101,9 @@ assert.equal(
 // Sequence subpath resolves under require()
 const seq = sequenceToMidi(melody(["C4", "E4"], "q"));
 assert.equal(seq.tracks[0].notes[1].start, 480, "sequence beats to ticks");
+
+// Fretboard subpath resolves under require()
+assert.equal(fretNote("guitar", 5, 3).toString(), "G4", "high e fret 3");
+assert.deepEqual(chordShapes("G")[0].frets, [3, 2, 0, 0, 0, 3], "open G");
 
 console.log("E2E (CJS): all assertions passed");

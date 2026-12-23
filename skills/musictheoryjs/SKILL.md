@@ -1,6 +1,6 @@
 ---
 name: musictheoryjs
-description: Write correct JavaScript/TypeScript using the musictheoryjs npm package (v3) — notes, intervals, scales, chords, keys, Roman numerals, progressions, voice leading, rhythm, sequencing, MIDI files, ABC/MusicXML notation, microtonal tunings, and audio analysis. Use whenever code imports musictheoryjs, when adding music-theory features to a project that has it installed, or when debugging code that uses it.
+description: Write correct JavaScript/TypeScript using the musictheoryjs npm package (v3) — notes, intervals, scales, chords and slash chords, chord recognition, keys, Roman numerals, Nashville numbers, progressions, harmonic function, voice leading, rhythm, sequencing, MIDI files, ABC/MusicXML notation and lead sheets, guitar/bass/ukulele chord shapes and tab, microtonal tunings, and audio analysis (beats, chords, key, tuning, melody). Use whenever code imports musictheoryjs, when adding music-theory features to a project that has it installed, or when debugging code that uses it.
 ---
 
 # MusicTheoryJS v3
@@ -17,7 +17,8 @@ https://musictheoryjs.com/llms.txt and /llms-full.txt).
 ## The model in five facts
 
 1. **Notes are spelled.** A note is a letter + accidental + octave, not a
-   number 0–11. `E#4` and `F4` sound the same but are different notes
+   number 0–11. MIDI numbers are accepted as input anywhere a note is
+   (`Note.from(61)` is C#4), and come back spelled. `E#4` and `F4` sound the same but are different notes
    (`isEnharmonic` true, `equals` false). Results come out spelled the way a
    musician writes them (`Bdim7` contains Ab, not G#) — never "correct" that.
 2. **Everything is immutable.** Every operation returns a new value; there
@@ -39,10 +40,10 @@ https://musictheoryjs.com/llms.txt and /llms-full.txt).
 
 ## Imports
 
-Everything is a named export from the root `"musictheoryjs"`. Thirteen
+Everything is a named export from the root `"musictheoryjs"`. Fourteen
 subpaths exist for smaller bundles, and both styles work everywhere:
 `/note /interval /scale /chord /key /rhythm /sequence /analysis /midi
-/notation /audio /tuning /collection`. There is **no** `/pitch` or `/math`
+/notation /audio /tuning /fretboard /collection`. There is **no** `/pitch` or `/math`
 subpath — pitch-layer functions (`parseNote`, `spelled`, `formatNote`, …)
 come from the root. ESM and CommonJS both ship; no setup call of any kind.
 
@@ -111,27 +112,52 @@ membership: `scale.contains` / `scale.degreeOf` (octave-agnostic).
 
 ## Chords
 
-108 qualities. `Chord.from` takes real-world symbols (`"F#m7b5"`, `"Bb13"`,
-`"Bø"`, `"C°7"`, `"CΔ7"`) or a spec object for a specific octave.
+114 qualities. `Chord.from` takes real-world symbols — `"F#m7b5"`, `"Bb13"`,
+`"Bø"`, `"C°7"`, `"CΔ7"`, slash chords (`"C/E"`), omissions (`"Dmaj7no5"`,
+`"C9(no3)"`), and alterations in parentheses (`"C7(b9,#11)"`,
+`"Cm(maj7)"`) — or a spec object for a specific octave.
 
 ```ts
-import { Chord, parseChordSymbol, detectChord, drop2 } from "musictheoryjs/chord";
+import { Chord, parseChordSymbol, detectChord, detectChords, simplifyChord, drop2 } from "musictheoryjs/chord";
 import { chordScales } from "musictheoryjs";
 
 Chord.from("F#m7b5").noteNames(); // => ["F#4", "A4", "C5", "E5"]
 Chord.from({ root: "Ab3", quality: "maj7" }).noteNames(); // => ["Ab3", "C4", "Eb4", "G4"]
 parseChordSymbol("Bø").quality; // => "min7b5"
+Chord.from("C/E").noteNames(); // => ["E3", "C4", "E4", "G4"]
+Chord.from("C/E").tones.map(String); // => ["C4", "E4", "G4"]
+Chord.from("Cmaj7").omit(5).toString(); // => "Cmaj7(no5)"
+Chord.from("G7").alter("b9").toString(); // => "G7b9"
 detectChord(["G4", "B4", "D5", "F5"])?.toString(); // => "G7"
+detectChord(["E4", "G4", "C5"])?.toString(); // => "C/E"
+detectChord([60, 64, 70])?.toString(); // => "C7no5"
+detectChords(["C4", "E4", "G4", "A4"]).map((r) => r.symbol); // => ["C6", "Am7/C"]
+detectChord(["C4", "E4", "G4", "A4"], { key: "A minor" })?.toString(); // => "Am7/C"
+simplifyChord("Cmaj9#11").toString(); // => "Cmaj7"
 drop2(Chord.from("Cmaj7")).map(String); // => ["G3", "C4", "E4", "B4"]
 chordScales("Cmaj7")[0].scale.name; // => "lydian"
 ```
 
 `Chord.of(root, quality)` requires the **canonical** quality name (`"min7"`,
 not `"m7"` — that throws); `Chord.from("Cm7")` normalizes aliases for you.
-There are no slash chords (`Chord.from("C/E")` throws) — use `.invert()` /
-`invertChord`, or the voicing functions (`closeVoicing`, `drop2`, `drop3`,
-`spread`, `voicingsOf` with `LEFTHAND_VOICINGS`). `chordScales` ranks scales
-to play over a chord with avoid-note scoring.
+A slash bass lives in `chord.bass` and sounds **below** the root-position
+chord: `notes` starts with it, `tones` (aligned with `intervals`) leaves it
+out — index `tones`, not `notes`, when pairing tones with intervals.
+Building methods return new chords: `.omit(5)`, `.add(9)` / `.add("#11")`,
+`.alter("#5")`, `.sus(2 | 4)`, `.withBass("E")` / `.withBass(null)`.
+`detectChords` ranks every reading (root, quality, bass, `omitted`,
+`added`, `confidence`); `detectChord` is the top one. Pass `{ key }` when
+the key is known — `C E G A` is `C6` in C major but `Am7/C` in A minor, and
+MIDI numbers are spelled in the key. Non-chords (clusters)
+give `[]` / `null` — name them with `detectSonority` (analysis).
+`chordLongName("F#m7b5")` → `"F sharp half-diminished seventh"`;
+`chordInversion("C/E")` → `1`. `intervalLongName("m10")` →
+`"minor tenth"`, `intervalConsonance("P5")` → `"perfect-consonance"`.
+`formatNoteIn` / `parseNoteIn` handle German (`H`, `B`, `Fis`) and
+fixed-do (`Sol#`) names; `solfege(note, key)` gives movable-do syllables.
+`chordTags(q)` / `chordTypesByTag(query)` filter the dictionary
+(`"augmented-sixth"`, `"half-diminished"`, `"altered"`, `"common"`, …).
+`chordScales` ranks scales to play over a chord with avoid-note scoring.
 
 ## Keys, Roman numerals, progressions
 
@@ -172,6 +198,19 @@ Progression functions take the **key first**; tokens mix Roman numerals,
 chord symbols, and `"N.C."` (a silent slot that keeps time). Named presets
 in `COMMON_PROGRESSIONS` (`"ii-V-I"`, `"pachelbel"`, `"12-bar-blues"`, …).
 
+```ts
+import { keyFromSignature, circleOfFifths, practicalKey, formatNashville, parseNashville } from "musictheoryjs/key";
+
+keyFromSignature(-3).major.toString(); // => "Eb major"
+circleOfFifths()[1].major.toString(); // => "G major"
+practicalKey("G# major").toString(); // => "Ab major"
+formatNashville(["C", "F", "G/B", "Am"], "C major"); // => "1 4 5/7 6m"
+parseNashville("1 4 5", "G major").map((c) => c.chord.toString()); // => ["G", "C", "D"]
+```
+
+Also: `enharmonicKey`, `neighborKeys`, `keyDistance` (signed steps on the
+circle), `closelyRelatedKeys`.
+
 ## Voice leading and transforms
 
 ```ts
@@ -205,7 +244,23 @@ checkCounterpoint(melody(["C5", "D5"], "q"), melody(["F4", "G4"], "q"))[0]?.type
 ```
 
 `analyzeHarmony(stream)` returns `{ key, timeline, cadences }` — a chord
-timeline with Roman numerals in the detected key. Also here:
+timeline with Roman numerals in the detected key, and a `function` on each
+span from `chordFunction`.
+
+```ts
+import { chordFunction, figuredRoman, detectSonority } from "musictheoryjs/analysis";
+
+chordFunction("D7", "C major").roman; // => "V7/V"
+chordFunction("Bb", "C major").source; // => "the parallel minor"
+chordFunction("Ab7", "C major", { next: "G" }).roman; // => "Ger+6"
+figuredRoman("G7/F", "C major"); // => "V42"
+detectSonority(["C4", "F#4", "B4"]).names; // => ["Viennese trichord"]
+```
+
+`chordFunction` kinds: diatonic, secondary-dominant,
+secondary-leading-tone, tritone-substitute, neapolitan, augmented-sixth,
+borrowed (with its `source` mode), chromatic — each with an
+`explanation` string. Also here:
 `detectChordAt` / `segmentChords`, `detectModulations`, the full pc-set
 toolkit (`pcsetPrimeForm`, `pcsetNormalForm`, interval vectors, all 224
 Forte names), and twelve-tone rows (`toneRow`, `rowTransform`, `rowMatrix`).
@@ -282,7 +337,12 @@ midiToSequence(parseMidi(bytes)).map((e) => [e.pitch.toString(), e.start, e.dura
 Two parallel pipelines — don't mix them: the **beats** pair
 `sequenceToMidi` / `midiToSequence` takes `{ bpm, tempoMap }`, while the
 **seconds** pair `noteStreamToMidi` / `midiToNoteStream` takes `tempo` in
-microseconds per quarter (500000 = 120 BPM). Pass `channel: 9` for drums.
+microseconds per quarter (500000 = 120 BPM). Pass `channel: 9` for drums,
+`program: "acoustic bass"` (or a GM number, see `gmProgram`) for an
+instrument, and combine parts with `mergeMidi`. Files keep program
+changes, controllers, key signatures, markers, lyrics, and a
+`timeSignatureMap`; `applySustain(file)` (or `{ sustain: true }` on the
+MIDI→stream converters) extends notes held by the pedal.
 `retuneMidi(file, tuning)` applies any tuning with per-note pitch bends.
 
 ## Notation
@@ -300,7 +360,25 @@ tune.stream.map((e) => e.start); // => [0, 1, 2]
 ```
 
 `fromABC` applies the key signature (that F# comes from `K:D`) and reads
-rhythm against the unit note length. `sequenceToScore` bridges streams to
+rhythm against the unit note length.
+
+Score events can carry `symbol` (a chord symbol written above the staff),
+`lyric`, `mark`, and mid-score `key` / `timeSignature` / `tempo` (key and
+meter changes must start a measure). A `{ parts: [...] }` score writes one
+part per instrument, each with `events` or several `voices` and an optional
+`clef`. For a tablature staff use `tabPart(notes, { instrument: "guitar" })`
+from the fretboard module, which fingers the notes and returns a ready part.
+
+```ts
+import { toMusicXML, fromMusicXML } from "musictheoryjs/notation";
+
+const xml = toMusicXML([{ notes: ["E4"], symbol: "C/E", lyric: "la" }]);
+fromMusicXML(xml).parts[0].harmony[0].chord.toString(); // => "C/E"
+fromMusicXML(xml).parts[0].lyrics[0].text; // => "la"
+```
+
+The readers return `harmony`, `lyrics`, and (MusicXML) `tab` per part, plus
+`marks` and key/time/tempo changes; `fromABC` also returns `voices`. `sequenceToScore` bridges streams to
 notation and **throws rather than guessing** on overlapping voices, unequal
 simultaneous lengths, un-notatable durations, or a tuplet crossing a
 barline — quantize or split first.
@@ -330,11 +408,29 @@ own (throws on a taken name). Beyond 12 notes per octave, address **tuning
 degrees**, not spelled notes — `frequencyOfNote` anchors A4,
 `frequencyOfDegree` anchors degree 0.
 
+## Fretted instruments
+
+```ts
+import { chordShapes, formatChordShape, tabFingering, renderTab, suggestCapo } from "musictheoryjs/fretboard";
+
+formatChordShape(chordShapes("C")[0]); // => "x32010"
+formatChordShape(chordShapes("F")[0]); // => "133211"
+formatChordShape(chordShapes("G", { instrument: "ukulele" })[0]); // => "0232"
+tabFingering(["E2", "G2", "A2"]).events.map((e) => e.notes[0].fret); // => [0, 3, 0]
+```
+
+String 0 is the one nearest the player's chin (low E on guitar); frets
+count from the capo. Presets in
+`FRETTED_TUNINGS` (`"guitar"`, `"guitar-drop-d"`, `"bass"`, `"ukulele"`,
+`"mandolin"`, `"banjo"`, …) or `fretted({ strings: "D2 A2 D3 G3 B3 E4" })`.
+`chordShapes` returns diagram data (frets, fingers, barres, baseFret);
+`suggestCapo(chords)` ranks capo positions; `renderTab` prints ASCII tab.
+
 ## Audio
 
 Caller provides mono `Float32Array`/`Float64Array` samples plus an explicit
-sample rate; the library never captures audio, and pitch work is strictly
-monophonic (YIN).
+sample rate (`parseWav` + `toMono` for WAV files); the library never
+captures audio.
 
 ```ts
 import { detectPitch, detectNote } from "musictheoryjs/audio";
@@ -345,10 +441,18 @@ Math.round(detectPitch(tone, sr) ?? 0); // => 440
 detectNote(tone, sr)?.toString(); // => "A4"
 ```
 
-Also: `magnitudeSpectrum`, `chromagram` (12 bins, C = 0 — feed it to
-`detectKey`), `cqt` / `cqtChroma`, `detectOnsets`, `trackPitch` (frames for
-vibrato/glides), and `transcribeMelody(samples, sr)` → a **seconds-timed**
-stream (quantize with `quantizeStream`, or convert via `secondsToBeats`).
+Also: `magnitudeSpectrum`, `stft` / `istft`, `chromagram` (12 bins, C = 0 —
+feed it to `detectKey`), `cqt` / `cqtChroma`, `detectOnsets`, `trackPitch`
+(frames for vibrato/glides), and `transcribeMelody(samples, sr)` → a
+**seconds-timed** stream (quantize with `quantizeStream`, or with
+`quantizeToBeats(stream, beatTimes)` to follow a drifting tempo). Whole
+recordings: `trackBeats` / `detectTempo`, `hpss` (drums apart from pitched
+sound), `beatChroma`, `detectAudioChords` (a smoothed, beat-aligned chord
+timeline), `detectAudioKey` / `detectAudioModulations`, `analyzeStructure`
+(sections labelled A/B/…), `estimateTuning` (reference pitch) and
+`fitTunings`, `extractMelody` (the lead of a full mix), and
+`transcribePolyphonic` (experimental). `renderStream` synthesizes a stream;
+`writeWav` / `parseWav` / `resample` handle files and rates.
 
 ## Extending the dictionaries
 
@@ -392,8 +496,9 @@ scales; `registerTuning` for tunings.
 5. **`chroma` ≠ `midi`.** `chroma` counts semitones above C0 (C4 = 48);
    `midi = chroma + 12` (C4 = 60).
 6. **`invert()` clears `.quality`** — an inverted C major prints as note
-   names, and `detectChord(["E4","G4","C5"])` roots on the bass (it is not
-   inversion-aware naming).
+   names. For a named inversion use a slash chord (`"C/E"`,
+   `.withBass("E")`); `detectChord(["E4","G4","C5"])` already returns
+   `C/E`.
 7. **Minor-key defaults are natural minor.** `Key.minor("A").chord(5)` is
    Em, not E7 — ask for `{ variant: "harmonic" }` when you want the leading
    tone.

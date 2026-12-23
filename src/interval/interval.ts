@@ -32,6 +32,56 @@ export interface Interval {
   readonly semitones: number;
 }
 
+/**
+ * The runtime shape behind every interval this module creates: two own
+ * enumerable fields, exactly like a plain `{ steps, semitones }` literal (so
+ * deep equality, spreading, and JSON are unchanged), plus a `toString` on the
+ * shared prototype so `String(iv)` and template literals print the name.
+ * Plain literals remain valid {@link Interval}s; they just print as objects.
+ */
+class SpelledInterval implements Interval {
+  readonly steps: number;
+  readonly semitones: number;
+
+  constructor(steps: number, semitones: number) {
+    this.steps = steps;
+    this.semitones = semitones;
+  }
+
+  toString(): string {
+    return intervalName(this);
+  }
+}
+
+/**
+ * Build an interval from its diatonic and chromatic sizes. The result prints
+ * its name (`String(makeInterval(2, 4))` is `"M3"`) and otherwise behaves as
+ * the plain `{ steps, semitones }` object it is equal to.
+ * @throws {RangeError} when either size is not an integer.
+ *
+ * @example
+ * ```ts
+ * import { makeInterval } from "musictheoryjs";
+ * makeInterval(2, 4); // => { steps: 2, semitones: 4 }
+ * String(makeInterval(2, 4)); // => "M3"
+ * `${makeInterval(-4, -7)}`; // => "-P5"
+ * JSON.stringify(makeInterval(4, 6)); // => '{"steps":4,"semitones":6}'
+ * ```
+ */
+export function makeInterval(steps: number, semitones: number): Interval {
+  if (!Number.isInteger(steps) || !Number.isInteger(semitones)) {
+    throw new RangeError(
+      `interval sizes must be integers, got steps ${steps} and semitones ${semitones}`
+    );
+  }
+  return new SpelledInterval(steps, semitones);
+}
+
+/** Unchecked constructor for callers whose inputs are already integers. */
+function build(steps: number, semitones: number): Interval {
+  return new SpelledInterval(steps, semitones);
+}
+
 /** Interval quality. `A`/`d` may stack (e.g. doubly augmented) via a count. */
 export type Quality = "P" | "M" | "m" | "A" | "d";
 
@@ -107,7 +157,7 @@ export function interval(
     }
   }
 
-  return { steps, semitones: base + adjust };
+  return build(steps, base + adjust);
 }
 
 /** The conventional interval number (1 = unison, 8 = octave), always positive. */
@@ -153,21 +203,79 @@ export function intervalName(iv: Interval): string {
   return `${sign}${symbol}${intervalNumber(iv)}`;
 }
 
+/**
+ * True when the interval's quality is perfect: a perfect unison, fourth,
+ * fifth, or octave (and their compounds, such as P11 or P12). Augmented and
+ * diminished fourths and fifths are not perfect. Direction does not matter.
+ *
+ * @example
+ * ```ts
+ * import { isPerfect, parseInterval } from "musictheoryjs";
+ * isPerfect(parseInterval("P5")); // => true
+ * isPerfect(parseInterval("-P4")); // => true
+ * isPerfect(parseInterval("P12")); // => true
+ * isPerfect(parseInterval("A4")); // => false
+ * isPerfect(parseInterval("M3")); // => false
+ * ```
+ */
+export function isPerfect(x: Interval): boolean {
+  return intervalQuality(x).quality === "P";
+}
+
+/**
+ * Widen an interval by one chromatic semitone, keeping its number: m3 → M3,
+ * M3 → A3, P5 → A5, A4 → AA4. Descending intervals widen downward, so -M3
+ * becomes -A3.
+ *
+ * @example
+ * ```ts
+ * import { augmentInterval, parseInterval, intervalName } from "musictheoryjs";
+ * intervalName(augmentInterval(parseInterval("M3"))); // => "A3"
+ * intervalName(augmentInterval(parseInterval("m3"))); // => "M3"
+ * intervalName(augmentInterval(parseInterval("P5"))); // => "A5"
+ * intervalName(augmentInterval(parseInterval("d5"))); // => "P5"
+ * intervalName(augmentInterval(parseInterval("-M3"))); // => "-A3"
+ * ```
+ */
+export function augmentInterval(x: Interval): Interval {
+  return build(x.steps, x.semitones + (x.steps < 0 ? -1 : 1));
+}
+
+/**
+ * Narrow an interval by one chromatic semitone, keeping its number: M3 → m3,
+ * m3 → d3, P5 → d5, d5 → dd5. Descending intervals narrow toward zero, so
+ * -P5 becomes -d5.
+ *
+ * @example
+ * ```ts
+ * import { diminishInterval, parseInterval, intervalName } from "musictheoryjs";
+ * intervalName(diminishInterval(parseInterval("m3"))); // => "d3"
+ * intervalName(diminishInterval(parseInterval("M3"))); // => "m3"
+ * intervalName(diminishInterval(parseInterval("P5"))); // => "d5"
+ * intervalName(diminishInterval(parseInterval("A4"))); // => "P4"
+ * intervalName(diminishInterval(parseInterval("-P5"))); // => "-d5"
+ * ```
+ */
+export function diminishInterval(x: Interval): Interval {
+  return build(x.steps, x.semitones + (x.steps < 0 ? 1 : -1));
+}
+
 /** The interval from `a` up to `b`, preserving their spelling. */
 export function intervalBetween(a: SpelledPitch, b: SpelledPitch): Interval {
-  const steps = b.step - a.step + 7 * (b.octave - a.octave);
-  const semitones = chroma(b) - chroma(a);
-  return { steps, semitones };
+  return build(
+    b.step - a.step + 7 * (b.octave - a.octave),
+    chroma(b) - chroma(a)
+  );
 }
 
 /** Reverse an interval's direction. */
-export function negateInterval(iv: Interval): Interval {
-  return { steps: -iv.steps, semitones: -iv.semitones };
+export function negateInterval(x: Interval): Interval {
+  return build(-x.steps, -x.semitones);
 }
 
 /** Add two intervals (diatonically and chromatically). */
 export function addIntervals(a: Interval, b: Interval): Interval {
-  return { steps: a.steps + b.steps, semitones: a.semitones + b.semitones };
+  return build(a.steps + b.steps, a.semitones + b.semitones);
 }
 
 /**
@@ -182,7 +290,7 @@ export function addIntervals(a: Interval, b: Interval): Interval {
  * ```
  */
 export function subtractIntervals(a: Interval, b: Interval): Interval {
-  return { steps: a.steps - b.steps, semitones: a.semitones - b.semitones };
+  return build(a.steps - b.steps, a.semitones - b.semitones);
 }
 
 /**
@@ -199,23 +307,21 @@ export function subtractIntervals(a: Interval, b: Interval): Interval {
  * intervalName(simplifyInterval(parseInterval("-M10"))); // => "-M3"
  * ```
  */
-export function simplifyInterval(iv: Interval): Interval {
-  const descending = iv.steps < 0;
-  const steps = Math.abs(iv.steps);
-  const semitones = descending ? -iv.semitones : iv.semitones;
+export function simplifyInterval(x: Interval): Interval {
+  const descending = x.steps < 0;
+  const steps = Math.abs(x.steps);
+  const semitones = descending ? -x.semitones : x.semitones;
   // A plain octave (and its multiples) reduces to an octave, not a unison, so
   // that "P15" simplifies to "P8" rather than collapsing to nothing.
   const octaves =
     steps > 0 && steps % 7 === 0
       ? Math.floor(steps / 7) - 1
       : Math.floor(steps / 7);
-  const simple = {
-    steps: steps - 7 * octaves,
-    semitones: semitones - 12 * octaves,
-  };
+  const simpleSteps = steps - 7 * octaves;
+  const simpleSemitones = semitones - 12 * octaves;
   return descending
-    ? { steps: -simple.steps || 0, semitones: -simple.semitones || 0 }
-    : simple;
+    ? build(-simpleSteps || 0, -simpleSemitones || 0)
+    : build(simpleSteps, simpleSemitones);
 }
 
 /**
@@ -232,13 +338,10 @@ export function simplifyInterval(iv: Interval): Interval {
  * intervalName(invertInterval(parseInterval("P1"))); // => "P8"
  * ```
  */
-export function invertInterval(iv: Interval): Interval {
-  const descending = iv.steps < 0;
-  const simple = simplifyInterval(descending ? negateInterval(iv) : iv);
-  const inverted = {
-    steps: 7 - simple.steps,
-    semitones: 12 - simple.semitones,
-  };
+export function invertInterval(x: Interval): Interval {
+  const descending = x.steps < 0;
+  const simple = simplifyInterval(descending ? negateInterval(x) : x);
+  const inverted = build(7 - simple.steps, 12 - simple.semitones);
   return descending ? negateInterval(inverted) : inverted;
 }
 
@@ -262,7 +365,7 @@ export function intervalFifths(count: number): Interval {
   if (!Number.isInteger(count)) {
     throw new RangeError(`fifths count must be an integer, got ${count}`);
   }
-  return { steps: 4 * count, semitones: 7 * count };
+  return build(4 * count, 7 * count);
 }
 
 /**

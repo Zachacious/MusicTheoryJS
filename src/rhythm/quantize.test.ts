@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { MidiFile } from "../midi/types.js";
 import {
+  beatPositionAt,
   quantizeMidi,
   quantizeSeconds,
   quantizeStream,
   quantizeTick,
+  quantizeToBeats,
 } from "./quantize.js";
 
 describe("quantizeTick", () => {
@@ -105,5 +107,131 @@ describe("quantizeMidi", () => {
     expect(Number.isInteger(n?.duration)).toBe(true);
     expect(n?.start).toBe(67);
     expect(n?.duration).toBe(33);
+  });
+});
+
+describe("beatPositionAt / quantizeToBeats", () => {
+  const beats = [1, 1.5, 2, 3];
+
+  test("interpolates within and extrapolates outside the grid", () => {
+    expect(beatPositionAt(1, beats)).toBe(0);
+    expect(beatPositionAt(1.75, beats)).toBe(1.5);
+    expect(beatPositionAt(2.5, beats)).toBe(2.5);
+    expect(beatPositionAt(3, beats)).toBe(3);
+    expect(beatPositionAt(4, beats)).toBe(4);
+    expect(beatPositionAt(0.75, beats)).toBe(-0.5);
+  });
+
+  test("rejects bad grids", () => {
+    expect(() => beatPositionAt(1, [1])).toThrow(RangeError);
+    expect(() => beatPositionAt(1, [1, 1])).toThrow(RangeError);
+    expect(() => beatPositionAt(1, [1, Number.NaN])).toThrow(RangeError);
+    expect(() => beatPositionAt("1" as unknown as number, beats)).toThrow(
+      TypeError
+    );
+  });
+
+  test("snaps starts and ends to subdivisions of the local beat", () => {
+    const stream = [
+      { pitch: "C4", start: 1.02, duration: 0.24, velocity: 90 },
+      { pitch: "D4", start: 2.26, duration: 0.7 },
+    ];
+    const out = quantizeToBeats(stream, beats);
+    expect(out).toEqual([
+      { pitch: "C4", start: 0, duration: 0.5, velocity: 90 },
+      { pitch: "D4", start: 2.25, duration: 0.75 },
+    ]);
+  });
+
+  test("durations: false keeps the measured beat-length", () => {
+    const out = quantizeToBeats(
+      [{ pitch: "C4", start: 2, duration: 0.3 }],
+      beats,
+      { durations: false }
+    );
+    expect(out[0]?.start).toBe(2);
+    expect(out[0]?.duration).toBeCloseTo(0.3, 12);
+  });
+
+  test("never quantizes a note to nothing", () => {
+    const out = quantizeToBeats(
+      [{ pitch: "C4", start: 1.5, duration: 0.01 }],
+      beats,
+      {
+        subdivisions: 2,
+      }
+    );
+    expect(out[0]?.duration).toBe(0.5);
+  });
+
+  test("beatLength scales detected beats to quarter notes exactly", () => {
+    const sixEight = [0, 0.6, 1.2, 1.8];
+    const out = quantizeToBeats(
+      [
+        { pitch: "C4", start: 0.2, duration: 0.2 },
+        { pitch: "D4", start: 0.8, duration: 1.0 },
+      ],
+      sixEight,
+      { beatLength: 1.5, subdivisions: 3 }
+    );
+    expect(out.map((e) => e.start)).toEqual([0.5, 2]);
+    expect(out.map((e) => e.duration)).toEqual([0.5, 2.5]);
+  });
+
+  test("rejects bad options", () => {
+    expect(() => quantizeToBeats([], beats, { subdivisions: 0 })).toThrow(
+      RangeError
+    );
+    expect(() => quantizeToBeats([], beats, { subdivisions: 1.5 })).toThrow(
+      RangeError
+    );
+    expect(() => quantizeToBeats([], beats, { beatLength: 0 })).toThrow(
+      RangeError
+    );
+    expect(() => quantizeToBeats([], [0])).toThrow(RangeError);
+  });
+});
+
+describe("quantizeMidi: events move with the notes", () => {
+  test("programs, controllers, lyrics, markers, and key signatures snap", () => {
+    const file = {
+      format: 1,
+      ppq: 480,
+      tempoMap: [
+        { tick: 0, tempo: 500000 },
+        { tick: 1000, tempo: 400000 },
+      ],
+      markers: [{ tick: 470, text: "Verse" }],
+      keySignatures: [{ tick: 10, key: "G major" }],
+      tracks: [
+        {
+          notes: [
+            { note: 60, start: 245, duration: 200, velocity: 90, channel: 0 },
+          ],
+          programs: [{ tick: 5, channel: 0, program: 32 }],
+          controllers: [{ tick: 250, channel: 0, controller: 64, value: 127 }],
+          lyrics: [{ tick: 230, text: "la" }],
+        },
+      ],
+    };
+    const q = quantizeMidi(file, "8");
+    const track = q.tracks[0];
+    expect(track?.notes[0]?.start).toBe(240);
+    expect(track?.programs?.[0]?.tick).toBe(0);
+    expect(track?.controllers?.[0]?.tick).toBe(240);
+    expect(track?.lyrics?.[0]?.tick).toBe(240);
+    expect(q.markers?.[0]?.tick).toBe(480);
+    expect(q.keySignatures?.[0]?.tick).toBe(0);
+    // the grid's own definition is untouched
+    expect(q.tempoMap).toEqual(file.tempoMap);
+  });
+
+  test("files without those events gain no empty fields", () => {
+    const q = quantizeMidi(
+      { format: 0, ppq: 480, tracks: [{ notes: [] }] },
+      "4"
+    );
+    expect(q.tracks[0]).toEqual({ notes: [] });
+    expect("markers" in q).toBe(false);
   });
 });

@@ -3,7 +3,7 @@ title: Custom Chords & Scales
 description: "Register custom chord qualities and scale types at runtime; parsing, detection, and naming all adopt them."
 ---
 
-The 108 chord qualities and 92 scale templates that ship with the library are a
+The 114 chord qualities and 92 scale templates that ship with the library are a
 starting point, not a ceiling. Register your own at runtime and the rest of the
 library treats it as native — building, symbol parsing, printing, detection,
 chord-scale matching, and Roman numerals all pick it up immediately.
@@ -97,7 +97,7 @@ addChordType("temp", "P1 M3 P5");
 removeChordType("temp");   // true
 removeChordType("temp");   // false — already gone
 
-resetChordTypes();         // back to the 108 built-ins
+resetChordTypes();         // back to the 114 built-ins
 isChordQuality("maj7");    // true
 ```
 

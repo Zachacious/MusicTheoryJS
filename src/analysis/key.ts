@@ -10,7 +10,7 @@
 
 import { Key, type Mode } from "../key/key.js";
 import { mod } from "../math/index.js";
-import { Note, type NoteLike } from "../note/note.js";
+import { Note, type NoteInput, type NoteLike } from "../note/note.js";
 import { pitchClass as pitchClassOf } from "../pitch/spelled.js";
 import type { NoteStreamInput } from "./types.js";
 
@@ -34,9 +34,7 @@ export interface KeyEstimate {
 }
 
 /** A 12-bin pitch-class histogram counting each note once. */
-export function pitchClassWeights(
-  notes: ReadonlyArray<Note | NoteLike | string>
-): number[] {
+export function pitchClassWeights(notes: ReadonlyArray<NoteInput>): number[] {
   const w = new Array(12).fill(0);
   for (const n of notes) w[pitchClassOf(Note.from(n))] += 1;
   return w;
@@ -91,12 +89,12 @@ function tonicNote(pc: number, mode: Mode): Note {
  * for duration-weighting, pass {@link pitchClassWeightsFromStream}'s output.
  */
 export function detectKey(
-  input: readonly number[] | ReadonlyArray<Note | NoteLike | string>
+  input: readonly number[] | ReadonlyArray<NoteInput>
 ): KeyEstimate[] {
   const weights: readonly number[] =
     input.length === 12 && input.every((x) => typeof x === "number")
       ? (input as readonly number[])
-      : pitchClassWeights(input as ReadonlyArray<Note | NoteLike | string>);
+      : pitchClassWeights(input as ReadonlyArray<NoteInput>);
 
   const estimates: KeyEstimate[] = [];
   for (let tonic = 0; tonic < 12; tonic++) {

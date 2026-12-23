@@ -254,6 +254,45 @@ pitch from audio samples — live in the [MIDI](/guides/midi/) and
 [Audio](/guides/audio/) modules. `Note.fromMidi` and `Note.fromFrequency` bridge
 raw numbers into spelled notes.
 
+## What a chord is doing
+
+`chordFunction` says how a chord works in a key — diatonic, an applied
+dominant or leading-tone chord, a tritone substitute, the Neapolitan, an
+augmented sixth, borrowed from a parallel mode, or chromatic — with a
+figured Roman numeral and a one-line reason. Give it the next chord and it
+can confirm resolutions.
+
+```ts
+import { chordFunction, figuredRoman } from "musictheoryjs";
+
+chordFunction("D7", "C major", { next: "G" }).explanation;
+// "V7/V: a secondary dominant, the V7 of V, resolving to it"
+chordFunction("Bb", "C major").explanation;  // "bVII: borrowed from the parallel minor"
+chordFunction("Db/F", "C major").roman;      // "N6"
+chordFunction("Ab7", "C major", { next: "G" }).roman; // "Ger+6"
+chordFunction("F#dim7", "C major").roman;    // "vii°7/V"
+figuredRoman("G7/F", "C major");             // "V42"
+```
+
+`analyzeHarmony` puts one of these on every span of its timeline, using the
+following chord as context.
+
+## Naming sonorities
+
+Some sounds are not chords. `detectSonority` gives any set of notes its
+Forte name and prime form, plus established names: set classes such as the
+Viennese trichord, the dream chord, the Petrushka chord, the mystic chord,
+and the whole-tone and octatonic collections; exact voicings such as the So
+What, Tristan, and Farben chords; and tone clusters.
+
+```ts
+import { detectSonority } from "musictheoryjs";
+
+detectSonority(["C4", "F#4", "B4"]).names;                     // ["Viennese trichord"]
+detectSonority(["C4", "F#4", "Bb4", "E5", "A5", "D6"]).names;  // ["mystic chord"]
+detectSonority(["C4", "C#4", "D4"]).forte;                     // "3-1"
+```
+
 ## Try it live
 
 ```ts live

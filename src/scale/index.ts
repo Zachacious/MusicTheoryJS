@@ -10,3 +10,6 @@ export * from "./modes.js";
 export * from "./detection.js";
 export * from "./harmony.js";
 export * from "./chordscales.js";
+export * from "./search.js";
+export * from "./random.js";
+export * from "./tags.js";

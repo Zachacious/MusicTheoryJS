@@ -33,6 +33,7 @@ import * as analysisNS from "./analysis/index.js";
 import * as audioNS from "./audio/index.js";
 import * as chordNS from "./chord/index.js";
 import * as collectionNS from "./collection/index.js";
+import * as fretboardNS from "./fretboard/index.js";
 import * as root from "./index.js";
 import * as intervalNS from "./interval/index.js";
 import * as keyNS from "./key/index.js";
@@ -53,6 +54,7 @@ const MODULES: Record<string, Record<string, unknown>> = {
   "musictheoryjs/audio": audioNS,
   "musictheoryjs/chord": chordNS,
   "musictheoryjs/collection": collectionNS,
+  "musictheoryjs/fretboard": fretboardNS,
   "musictheoryjs/interval": intervalNS,
   "musictheoryjs/key": keyNS,
   "musictheoryjs/midi": midiNS,
@@ -377,7 +379,6 @@ const RATCHET: readonly string[] = [
   "Note",
   "Scale",
   "addIntervals",
-  "analyzeHarmony",
   "bpmToTempo",
   "centsBetween",
   "centsTuning",
@@ -386,7 +387,6 @@ const RATCHET: readonly string[] = [
   "closeVoicing",
   "degreeCents",
   "detectCadences",
-  "detectChord",
   "detectChordAt",
   "detectKey",
   "detectNote",
@@ -428,7 +428,6 @@ const RATCHET: readonly string[] = [
   "noteStreamToMidi",
   "notesSoundingAt",
   "onsetTimes",
-  "parseChordSymbol",
   "parseMidi",
   "parseNote",
   "parseRoman",
@@ -452,9 +451,7 @@ const RATCHET: readonly string[] = [
   "spread",
   "tempoToBpm",
   "toFrequency",
-  "transpose",
   "transposeCents",
-  "tryParseChordSymbol",
   "tryParseNote",
   "writeMidi",
 ];

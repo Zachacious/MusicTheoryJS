@@ -169,6 +169,32 @@ INTERVAL_NAMES.length; // 13 — unison through octave
 INTERVAL_NAMES[7];     // "P5"
 ```
 
+## Spellings and qualities
+
+```ts
+import { intervalSpellings, augmentInterval, diminishInterval, isPerfect, parseInterval } from "musictheoryjs";
+
+intervalSpellings(6).map(String);                     // ["A4", "d5"]
+String(augmentInterval(parseInterval("M3")));         // "A3"
+String(diminishInterval(parseInterval("P5")));        // "d5"
+isPerfect(parseInterval("A4"));                       // false
+String(parseInterval("m3"));                          // "m3"
+```
+
+## In words, and how they sound
+
+```ts
+import { intervalLongName, intervalConsonance } from "musictheoryjs";
+
+intervalLongName("m10");             // "minor tenth"
+intervalLongName("-P5");             // "descending perfect fifth"
+intervalConsonance("P5");            // "perfect-consonance"
+intervalConsonance("m6");            // "imperfect-consonance"
+intervalConsonance("A2");            // "dissonance"  (spelled, so not a minor third)
+intervalConsonance("P4");            // "dissonance"  (above the bass)
+intervalConsonance("P4", { upperVoices: true }); // "perfect-consonance"
+```
+
 ## Try it live
 
 ```ts live

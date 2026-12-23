@@ -152,15 +152,15 @@ const useCases = [
   },
   {
     title: "Teaching tools and reference sites",
-    body: "108 chord qualities and 92 scales out of the box, with subset and superset queries — and you can register your own vocabulary at runtime.",
+    body: "114 chord qualities and 92 scales out of the box, tagged and searchable, with subset and superset queries — and you can register your own vocabulary at runtime.",
     api: "scaleSupersets · chordSubsets · addChordType",
   },
 ];
 
 const stats = [
   { n: "0", label: "runtime dependencies" },
-  { n: "~2 KB", label: "gzipped for one class" },
-  { n: "~41 KB", label: "gzipped, whole library" },
+  { n: "~2.5 KB", label: "gzipped for one class" },
+  { n: "~84 KB", label: "gzipped, whole library" },
   { n: "ESM + CJS", label: "with full types" },
 ];
 
@@ -172,11 +172,11 @@ const moduleGroups = [
   {
     group: "Core theory",
     items: [
-      { path: "note", href: guide("notes"), desc: "Notes, ranges, sorting, circle-of-fifths transposition." },
+      { path: "note", href: guide("notes"), desc: "Notes from names or MIDI numbers, every spelling, ranges, sorting." },
       { path: "interval", href: guide("intervals"), desc: "Intervals, transposition, inversion, simplification." },
-      { path: "scale", href: guide("scales"), desc: "Scales, modes, detection, chord-scale matching — 92 templates." },
-      { path: "chord", href: guide("chords"), desc: "Chords, symbols, detection, voicings, voice leading — 108 qualities." },
-      { path: "key", href: guide("keys"), desc: "Keys, signatures, Roman numerals, progressions." },
+      { path: "scale", href: guide("scales"), desc: "Scales, modes, detection, tags, search by degree, Chinese modes — 92 templates." },
+      { path: "chord", href: guide("chords"), desc: "Chords and slash chords, ranked recognition, voicings, voice leading — 114 qualities." },
+      { path: "key", href: guide("keys"), desc: "Keys, the circle of fifths, Roman and Nashville numbers, progressions." },
     ],
   },
   {
@@ -189,7 +189,13 @@ const moduleGroups = [
   {
     group: "Analysis",
     items: [
-      { path: "analysis", href: guide("analysis"), desc: "Key detection, chord timelines with Roman numerals and cadences, modulations, set theory." },
+      { path: "analysis", href: guide("analysis"), desc: "Key detection, chord timelines, what each chord is doing, cadences, modulations, set theory." },
+    ],
+  },
+  {
+    group: "Instruments",
+    items: [
+      { path: "fretboard", href: guide("fretboard"), desc: "Guitar, bass, ukulele and more: chord shapes, tab, capo suggestions." },
     ],
   },
   {
@@ -201,9 +207,9 @@ const moduleGroups = [
   {
     group: "Files & sound",
     items: [
-      { path: "midi", href: guide("midi"), desc: "Standard MIDI File read/write, retuning." },
-      { path: "notation", href: guide("notation"), desc: "ABC and MusicXML, export and import." },
-      { path: "audio", href: guide("audio"), desc: "FFT, pitch, chroma, onsets, melody transcription." },
+      { path: "midi", href: guide("midi"), desc: "MIDI files with instruments, the sustain pedal, and meta events; retuning." },
+      { path: "notation", href: guide("notation"), desc: "ABC and MusicXML both ways: lead sheets, parts, tab staves." },
+      { path: "audio", href: guide("audio"), desc: "Beats, chords, key, sections, tuning, and melody from recordings." },
     ],
   },
   {
@@ -313,8 +319,8 @@ const moduleGroups = [
         What's inside
       </h2>
       <p class="mt-4 text-slate-600 dark:text-slate-400">
-        Thirteen areas cover theory, rhythm, sequencing, analysis, tuning, and
-        I/O. Everything is exported from the root, and each area is also its own
+        Fourteen areas cover theory, rhythm, sequencing, analysis, tuning,
+        instruments, and I/O. Everything is exported from the root, and each area is also its own
         import path, so a bundler keeps only what you use. Every entry links to
         its guide.
       </p>

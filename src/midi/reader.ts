@@ -4,13 +4,27 @@
  * Supports SMF formats 0–2 with metrical (PPQ) division. Note-on/note-off pairs
  * are matched into {@link MidiNote}s; a note-on with velocity 0 counts as a
  * note-off (as the spec allows). The first tempo and time-signature meta events
- * are surfaced on the file — every tempo event lands in `tempoMap`, in tick
- * order — and pitch bends are folded into the notes they affect (the `bend`
- * field). Running status and interleaved meta/sysex events are handled.
+ * are surfaced on the file — every tempo event lands in `tempoMap` and every
+ * time-signature event in `timeSignatureMap`, in tick order — and pitch bends
+ * are folded into the notes they affect (the `bend` field). Key signatures and
+ * markers are collected on the file; program changes, control changes, and
+ * lyrics stay on their track. Running status and interleaved meta/sysex events
+ * are handled.
  */
 
 import type { TimeSignature } from "../rhythm/meter.js";
-import type { MidiFile, MidiNote, MidiTempoEvent, MidiTrack } from "./types.js";
+import { decodeText, keyNameFromSignature } from "./meta.js";
+import type {
+  MidiControlChange,
+  MidiFile,
+  MidiKeySignatureEvent,
+  MidiNote,
+  MidiProgramChange,
+  MidiTempoEvent,
+  MidiTextEvent,
+  MidiTimeSignatureEvent,
+  MidiTrack,
+} from "./types.js";
 
 /** A bounds-checked forward cursor over the file bytes. */
 class ByteReader {
@@ -72,14 +86,35 @@ interface OpenNote {
   bend: number;
 }
 
+/** File-level events gathered from every track. */
+interface FileEvents {
+  tempoMap: MidiTempoEvent[];
+  timeSignatureMap: MidiTimeSignatureEvent[];
+  keySignatures: MidiKeySignatureEvent[];
+  markers: MidiTextEvent[];
+}
+
+/** A data byte, which must have its high bit clear. */
+function dataByte(r: ByteReader, what: string): number {
+  const b = r.u8();
+  if (b & 0x80) {
+    throw new SyntaxError(
+      `malformed ${what} event: data byte 0x${b.toString(16)} has its high bit set`
+    );
+  }
+  return b;
+}
+
 function parseTrack(
   r: ByteReader,
   length: number,
-  onTempo: (t: number, tick: number) => void,
-  onTimeSignature: (ts: TimeSignature) => void
+  file: FileEvents
 ): MidiTrack {
   const end = r.pos + length;
   const notes: MidiNote[] = [];
+  const programs: MidiProgramChange[] = [];
+  const controllers: MidiControlChange[] = [];
+  const lyrics: MidiTextEvent[] = [];
   // Open note-ons keyed by channel*128 + note.
   const open = new Map<number, OpenNote>();
   // Current pitch-bend per channel, in semitones (GM ±2 range).
@@ -108,21 +143,44 @@ function parseTrack(
       const len = r.varlen();
       const data = r.bytes(len);
       if (metaType === 0x51 && len === 3) {
-        onTempo(
-          (data[0] as number) * 65536 +
+        file.tempoMap.push({
+          tick,
+          tempo:
+            (data[0] as number) * 65536 +
             (data[1] as number) * 256 +
             (data[2] as number),
-          tick
-        );
+        });
       } else if (metaType === 0x58 && len >= 2) {
         // FF 58: nn dd cc bb — numerator, denominator as a power of two,
         // MIDI clocks per metronome click, 32nds per quarter (last two ignored).
-        onTimeSignature({
-          numerator: data[0] as number,
-          denominator: 2 ** (data[1] as number),
+        file.timeSignatureMap.push({
+          tick,
+          timeSignature: {
+            numerator: data[0] as number,
+            denominator: 2 ** (data[1] as number),
+          },
         });
+      } else if (metaType === 0x59) {
+        // FF 59 02 sf mi — sharps as a signed byte, mode 0 major / 1 minor.
+        if (len !== 2) {
+          throw new SyntaxError(
+            `malformed key-signature event: expected 2 data bytes, got ${len}`
+          );
+        }
+        const sf = data[0] as number;
+        file.keySignatures.push({
+          tick,
+          key: keyNameFromSignature(
+            sf > 127 ? sf - 256 : sf,
+            data[1] as number
+          ),
+        });
+      } else if (metaType === 0x06) {
+        file.markers.push({ tick, text: decodeText(data) });
+      } else if (metaType === 0x05) {
+        lyrics.push({ tick, text: decodeText(data) });
       } else if (metaType === 0x03) {
-        name = String.fromCharCode(...data);
+        name = decodeText(data);
       }
       continue;
     }
@@ -164,12 +222,23 @@ function parseTrack(
         bends.set(channel, ((((msb << 7) | lsb) - 8192) / 8192) * 2);
         break;
       }
+      case 0xb0: {
+        // Control change: controller number, value.
+        const controller = dataByte(r, "control change");
+        const value = dataByte(r, "control change");
+        controllers.push({ tick, channel, controller, value });
+        break;
+      }
+      case 0xc0: {
+        // Program change: one data byte.
+        const program = dataByte(r, "program change");
+        programs.push({ tick, channel, program });
+        break;
+      }
       case 0xa0: // poly aftertouch (2 data)
-      case 0xb0: // control change (2 data)
         r.u8();
         r.u8();
         break;
-      case 0xc0: // program change (1 data)
       case 0xd0: // channel aftertouch (1 data)
         r.u8();
         break;
@@ -181,7 +250,13 @@ function parseTrack(
   }
 
   r.pos = end; // tolerate trailing bytes
-  return name === undefined ? { notes } : { name, notes };
+  return {
+    ...(name === undefined ? {} : { name }),
+    notes,
+    ...(programs.length === 0 ? {} : { programs }),
+    ...(controllers.length === 0 ? {} : { controllers }),
+    ...(lyrics.length === 0 ? {} : { lyrics }),
+  };
 }
 
 function closeNote(
@@ -223,30 +298,29 @@ export function parseMidi(data: Uint8Array | ArrayBuffer | number[]): MidiFile {
   }
   const ppq = division;
 
-  let tempo: number | undefined;
-  let timeSignature: TimeSignature | undefined;
-  const tempoMap: MidiTempoEvent[] = [];
+  const events: FileEvents = {
+    tempoMap: [],
+    timeSignatureMap: [],
+    keySignatures: [],
+    markers: [],
+  };
   const tracks: MidiTrack[] = [];
   for (let i = 0; i < ntracks && !r.done; i++) {
     if (r.ascii(4) !== "MTrk") {
       throw new SyntaxError("malformed MIDI track (missing MTrk)");
     }
     const len = r.u32();
-    tracks.push(
-      parseTrack(
-        r,
-        len,
-        (t, tick) => {
-          if (tempo === undefined) tempo = t;
-          tempoMap.push({ tick, tempo: t });
-        },
-        (ts) => {
-          if (timeSignature === undefined) timeSignature = ts;
-        }
-      )
-    );
+    tracks.push(parseTrack(r, len, events));
   }
-  tempoMap.sort((a, b) => a.tick - b.tick);
+  const { tempoMap, timeSignatureMap, keySignatures, markers } = events;
+  // `tempo` and `timeSignature` are the first events met in file order.
+  const tempo = tempoMap[0]?.tempo;
+  const timeSignature: TimeSignature | undefined =
+    timeSignatureMap[0]?.timeSignature;
+  // Stable sorts: events at the same tick keep their file order.
+  for (const list of [tempoMap, timeSignatureMap, keySignatures, markers]) {
+    list.sort((a, b) => a.tick - b.tick);
+  }
 
   return {
     format,
@@ -255,5 +329,8 @@ export function parseMidi(data: Uint8Array | ArrayBuffer | number[]): MidiFile {
     ...(tempo === undefined ? {} : { tempo }),
     ...(tempoMap.length === 0 ? {} : { tempoMap }),
     ...(timeSignature === undefined ? {} : { timeSignature }),
+    ...(timeSignatureMap.length === 0 ? {} : { timeSignatureMap }),
+    ...(keySignatures.length === 0 ? {} : { keySignatures }),
+    ...(markers.length === 0 ? {} : { markers }),
   };
 }

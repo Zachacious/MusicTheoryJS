@@ -6,9 +6,10 @@
  * alter, octave — spelling preserved), rests, `<chord/>` stacks, durations
  * in divisions, ties (merged into single events), multiple voices via
  * `<backup>`/`<forward>`, several parts, and the front matter — title, key
- * (`<fifths>`/`<mode>`), time signature, and tempo. Grace and cue notes,
- * which carry no duration, are skipped; so are layout, dynamics, lyrics,
- * and repeats. The result is a beat-timed stream per part (plus everything
+ * (`<fifths>`/`<mode>`), time signature, and tempo — plus chord symbols
+ * (`<harmony>`), lyrics, rehearsal marks, key/time/tempo changes, and tab
+ * string/fret positions. Grace and cue notes, which carry no duration, are
+ * skipped; so are layout, dynamics, and repeats. The result is a beat-timed stream per part (plus everything
  * merged), so it feeds the sequence, analysis, and MIDI layers directly;
  * `sequenceToScore` takes it back to the notation model.
  *
@@ -17,6 +18,7 @@
  */
 
 import type { NoteEvent, NoteStream } from "../analysis/types.js";
+import { Chord, chord as buildChord } from "../chord/chord.js";
 import { Key } from "../key/key.js";
 import { Note, transposeFifths } from "../note/note.js";
 import { type TimeSignature, timeSignature } from "../rhythm/meter.js";
@@ -173,6 +175,29 @@ function numberOf(node: XmlNode | undefined, tag: string): number | undefined {
 /* MusicXML                                                            */
 /* ------------------------------------------------------------------ */
 
+/** A chord symbol at a point in time. */
+export interface TimedChordSymbol {
+  /** Beat (quarter notes) from the start. */
+  readonly start: number;
+  readonly chord: Chord;
+}
+
+/** A piece of text at a point in time: a lyric or a rehearsal mark. */
+export interface TimedText {
+  readonly start: number;
+  readonly text: string;
+}
+
+/** A tab position for one note of a tablature part. */
+export interface TimedTabPosition {
+  readonly start: number;
+  readonly pitch: Note;
+  /** 0-based physical string index (0 is the lowest string), as the
+   * fretboard module numbers them. */
+  readonly string: number;
+  readonly fret: number;
+}
+
 /** One part of a parsed MusicXML document. */
 export interface MusicXMLPart {
   /** The part's `id` attribute, e.g. `"P1"`. */
@@ -181,6 +206,12 @@ export interface MusicXMLPart {
   readonly name?: string;
   /** The part's music as a beat-timed stream. */
   readonly stream: NoteStream;
+  /** Chord symbols (`<harmony>`), in time order. */
+  readonly harmony: readonly TimedChordSymbol[];
+  /** Lyric syllables, in time order (the first verse). */
+  readonly lyrics: readonly TimedText[];
+  /** String and fret of each note, for a tablature part. */
+  readonly tab: readonly TimedTabPosition[];
 }
 
 /** A parsed MusicXML document. */
@@ -196,6 +227,86 @@ export interface ParsedMusicXML {
   readonly parts: readonly MusicXMLPart[];
   /** Every part merged, sorted by start — ready for analysis or MIDI. */
   readonly stream: NoteStream;
+  /** Every key signature in force, with the beat it starts on (from the
+   * first part). */
+  readonly keyChanges: readonly { readonly start: number; readonly key: Key }[];
+  /** Every time signature, with the beat it starts on (first part). */
+  readonly timeSignatureChanges: readonly {
+    readonly start: number;
+    readonly timeSignature: TimeSignature;
+  }[];
+  /** Every tempo marking, with the beat it starts on (first part). */
+  readonly tempoChanges: readonly {
+    readonly start: number;
+    readonly tempo: number;
+  }[];
+  /** Rehearsal marks (first part). */
+  readonly marks: readonly TimedText[];
+}
+
+/** Reverse of the writer's `<kind>` table, for symbols without `text`. */
+const KIND_QUALITIES: Readonly<Record<string, string>> = {
+  major: "maj",
+  minor: "min",
+  augmented: "aug",
+  diminished: "dim",
+  dominant: "dom7",
+  "major-seventh": "maj7",
+  "minor-seventh": "min7",
+  "diminished-seventh": "dim7",
+  "augmented-seventh": "aug7",
+  "half-diminished": "min7b5",
+  "major-minor": "minMaj7",
+  "major-sixth": "maj6",
+  "minor-sixth": "min6",
+  "dominant-ninth": "dom9",
+  "major-ninth": "maj9",
+  "minor-ninth": "min9",
+  "dominant-11th": "dom11",
+  "major-11th": "maj11",
+  "minor-11th": "min11",
+  "dominant-13th": "dom13",
+  "major-13th": "maj13",
+  "minor-13th": "min13",
+  "suspended-second": "sus2",
+  "suspended-fourth": "sus4",
+  power: "power",
+  Italian: "it6",
+  French: "fr6",
+  German: "ger6",
+};
+
+function spelledName(node: XmlNode | undefined, prefix: string): string | null {
+  const step = textOf(node, `${prefix}-step`);
+  if (step === undefined) return null;
+  const alter = Math.round(numberOf(node, `${prefix}-alter`) ?? 0);
+  return `${step}${alter > 0 ? "#".repeat(alter) : "b".repeat(-alter)}`;
+}
+
+/** A `<harmony>` element as a chord, or `null` when it can't be read. */
+function harmonyChord(node: XmlNode): Chord | null {
+  const root = spelledName(child(node, "root"), "root");
+  if (root === null) return null;
+  const kind = child(node, "kind");
+  const bass = spelledName(child(node, "bass"), "bass");
+  const text = kind?.attrs.text;
+  const slash = bass === null ? "" : `/${bass}`;
+  // The printed suffix in `text` is exact; the `<kind>` value is the
+  // fallback for files that only give the category.
+  if (text !== undefined) {
+    try {
+      return Chord.from(`${root}${text}${slash}`);
+    } catch {
+      // read the kind instead
+    }
+  }
+  const quality =
+    kind?.text === undefined ? undefined : KIND_QUALITIES[kind.text];
+  if (quality !== undefined) {
+    const c = buildChord({ root: `${root}4`, quality });
+    return bass === null ? c : c.withBass(bass);
+  }
+  return null;
 }
 
 /** A note event under construction, so a tie can extend it. */
@@ -284,6 +395,13 @@ export function fromMusicXML(xml: string): ParsedMusicXML {
   let ts: TimeSignature | undefined;
   let tempo: number | undefined;
   const parts: MusicXMLPart[] = [];
+  const keyChanges: { start: number; key: Key }[] = [];
+  const timeSignatureChanges: {
+    start: number;
+    timeSignature: TimeSignature;
+  }[] = [];
+  const tempoChanges: { start: number; tempo: number }[] = [];
+  const marks: TimedText[] = [];
 
   for (const [id, measures] of measuresByPart(root)) {
     let divisions = 1;
@@ -292,6 +410,11 @@ export function fromMusicXML(xml: string): ParsedMusicXML {
     const open = new Map<number, OpenEvent>();
     let cursor = 0; // divisions from the start of the part
     let lastStart = 0; // where the previous non-chord note began
+    const harmony: TimedChordSymbol[] = [];
+    const lyrics: TimedText[] = [];
+    const tab: TimedTabPosition[] = [];
+    let staffLines: number | undefined;
+    const firstPart = parts.length === 0;
 
     const flush = (midi: number): void => {
       const e = open.get(midi);
@@ -305,34 +428,72 @@ export function fromMusicXML(xml: string): ParsedMusicXML {
         switch (item.tag) {
           case "attributes": {
             divisions = numberOf(item, "divisions") ?? divisions;
+            const at = cursor / divisions;
             const k = child(item, "key");
-            if (key === undefined && k !== undefined) {
+            if (k !== undefined) {
               const fifths = numberOf(k, "fifths");
               if (fifths !== undefined) {
                 const minor = textOf(k, "mode") === "minor";
                 const tonic = transposeFifths(minor ? "A4" : "C4", fifths);
-                key = minor ? Key.minor(tonic) : Key.major(tonic);
+                const found = minor ? Key.minor(tonic) : Key.major(tonic);
+                if (key === undefined) key = found;
+                if (firstPart) keyChanges.push({ start: at, key: found });
               }
             }
             const t = child(item, "time");
-            if (ts === undefined && t !== undefined) {
+            if (t !== undefined) {
               const beats = numberOf(t, "beats");
               const beatType = numberOf(t, "beat-type");
               if (beats !== undefined && beatType !== undefined) {
-                ts = timeSignature(beats, beatType);
+                const found = timeSignature(beats, beatType);
+                if (ts === undefined) ts = found;
+                if (firstPart) {
+                  timeSignatureChanges.push({
+                    start: at,
+                    timeSignature: found,
+                  });
+                }
               }
             }
+            const lines = numberOf(child(item, "staff-details"), "staff-lines");
+            if (lines !== undefined) staffLines = lines;
             break;
           }
           case "direction": {
             const sound = child(item, "sound");
             const t = sound?.attrs.tempo;
-            if (tempo === undefined && t !== undefined) tempo = Number(t);
+            if (t !== undefined) {
+              if (tempo === undefined) tempo = Number(t);
+              if (firstPart)
+                tempoChanges.push({
+                  start: cursor / divisions,
+                  tempo: Number(t),
+                });
+            }
+            for (const type of children(item, "direction-type")) {
+              const rehearsal = textOf(type, "rehearsal");
+              if (rehearsal !== undefined && firstPart) {
+                marks.push({ start: cursor / divisions, text: rehearsal });
+              }
+            }
             break;
           }
           case "sound": {
             const t = item.attrs.tempo;
-            if (tempo === undefined && t !== undefined) tempo = Number(t);
+            if (t !== undefined) {
+              if (tempo === undefined) tempo = Number(t);
+              if (firstPart)
+                tempoChanges.push({
+                  start: cursor / divisions,
+                  tempo: Number(t),
+                });
+            }
+            break;
+          }
+          case "harmony": {
+            const c = harmonyChord(item);
+            if (c !== null)
+              harmony.push({ start: cursor / divisions, chord: c });
             break;
           }
           case "backup":
@@ -356,6 +517,29 @@ export function fromMusicXML(xml: string): ParsedMusicXML {
             if (pitch === null) break; // a rest (or unpitched): time only
             const beats = start / divisions;
             const span = duration / divisions;
+            const lyric = children(item, "lyric").find(
+              (l) => (l.attrs.number ?? "1") === "1"
+            );
+            const syllable =
+              lyric === undefined ? undefined : textOf(lyric, "text");
+            if (syllable !== undefined && !isChord) {
+              lyrics.push({ start: beats, text: syllable });
+            }
+            const technical = child(
+              child(item, "notations") ?? item,
+              "technical"
+            );
+            const stringNumber = numberOf(technical, "string");
+            const fret = numberOf(technical, "fret");
+            if (stringNumber !== undefined && fret !== undefined) {
+              const count = staffLines ?? 6;
+              tab.push({
+                start: beats,
+                pitch,
+                string: count - stringNumber,
+                fret,
+              });
+            }
             const ties = children(item, "tie").map((t) => t.attrs.type);
             const stops = ties.includes("stop");
             const starts = ties.includes("start");
@@ -382,8 +566,11 @@ export function fromMusicXML(xml: string): ParsedMusicXML {
 
     events.sort((a, b) => a.start - b.start);
     const name = partNames.get(id);
+    const extras = { harmony, lyrics, tab };
     parts.push(
-      name === undefined ? { id, stream: events } : { id, name, stream: events }
+      name === undefined
+        ? { id, stream: events, ...extras }
+        : { id, name, stream: events, ...extras }
     );
   }
 
@@ -398,5 +585,9 @@ export function fromMusicXML(xml: string): ParsedMusicXML {
     ...(tempo !== undefined ? { tempo } : {}),
     parts,
     stream: merged,
+    keyChanges,
+    timeSignatureChanges,
+    tempoChanges,
+    marks,
   };
 }

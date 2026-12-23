@@ -160,6 +160,10 @@ export default defineConfig({
           ],
         },
         {
+          label: "Instruments",
+          items: [{ label: "Guitar, bass & ukulele", slug: "guides/fretboard" }],
+        },
+        {
           label: "Beyond 12-TET",
           items: [{ label: "Tuning & microtonal", slug: "guides/tuning" }],
         },

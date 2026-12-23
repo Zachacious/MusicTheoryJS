@@ -7,9 +7,9 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/musictheoryjs"><img src="https://img.shields.io/npm/v/musictheoryjs.svg?color=6d28d9" alt="npm" /></a>
   <a href="https://github.com/Zachacious/MusicTheoryJS/actions/workflows/ci.yml"><img src="https://github.com/Zachacious/MusicTheoryJS/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/tests-1572%20passing-brightgreen" alt="1572 tests passing" />
+  <img src="https://img.shields.io/badge/tests-2275%20passing-brightgreen" alt="2275 tests passing" />
   <img src="https://img.shields.io/badge/coverage-99%25-brightgreen" alt="99% coverage" />
-  <img src="https://img.shields.io/badge/gzipped-2%E2%80%9341%20KB-6d28d9" alt="2 to 41 KB gzipped" />
+  <img src="https://img.shields.io/badge/gzipped-2.5%E2%80%9384%20KB-6d28d9" alt="2.5 to 84 KB gzipped" />
   <a href="https://www.npmjs.com/package/musictheoryjs"><img src="https://img.shields.io/npm/types/musictheoryjs.svg?color=6d28d9" alt="types included" /></a>
   <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="zero dependencies" />
   <a href="LICENSE.txt"><img src="https://img.shields.io/npm/l/musictheoryjs.svg?color=lightgrey" alt="ISC license" /></a>
@@ -32,11 +32,12 @@ tunings most software cannot represent.
   sequencing. [What's in the library](#whats-in-the-library).
 - **Zero runtime dependencies.** Nothing gets pulled into your tree but the
   code you call.
-- **Tree-shakable to the import.** Thirteen subpaths (`musictheoryjs/note`,
+- **Tree-shakable to the import.** Fourteen subpaths (`musictheoryjs/note`,
   `/chord`, `/tuning`, …) and `sideEffects: false` let a bundler drop
-  everything you don't touch. `Note` alone ships at ~2 KB min+gzip; the
-  entire library — 108 chord qualities, 92 scales, 34 tunings — is about
-  41 KB. [Bundle size](#bundle-size).
+  everything you don't touch. `Note` alone ships at ~2.5 KB min+gzip; the
+  entire library — 114 chord qualities, 92 scales, 34 tunings, audio
+  analysis, notation, and fretted instruments — is about 84 KB.
+  [Bundle size](#bundle-size).
 - **Written in TypeScript.** Types ship in the package: `.d.ts` for every
   export and every subpath, no `@types` install, no `any` at the edges.
 - **ESM and CommonJS.** `import` and `require` both resolve to real builds,
@@ -54,7 +55,7 @@ tunings most software cannot represent.
   problem, and `try*` variants (`tryParseNote`, `tryParseChordSymbol`, …)
   return `null` when you'd rather test than catch — nothing silently falls
   back to a default.
-- **Open dictionaries.** 108 chord qualities, 92 scales, and 34 tunings
+- **Open dictionaries.** 114 chord qualities, 92 scales, and 34 tunings
   built in — and you can register your own at runtime, after which every
   part of the library treats them as native.
 - **Documentation you can trust.** Every snippet in this README, every
@@ -118,7 +119,8 @@ teaches is what the library does. Details in the
 
 ## What's in the library
 
-Thirteen areas cover theory, rhythm, sequencing, analysis, tuning, and I/O.
+Fourteen areas cover theory, rhythm, sequencing, analysis, tuning,
+instruments, and I/O.
 Everything is exported from the root, and each area is also its own import
 path, so bundlers
 can split on the boundaries. Each entry links to its guide, and the
@@ -126,11 +128,11 @@ can split on the boundaries. Each entry links to its guide, and the
 
 **Core theory**
 
-- [`musictheoryjs/note`](https://musictheoryjs.com/guides/notes/) — notes, ranges, sorting, circle-of-fifths transposition
-- [`musictheoryjs/interval`](https://musictheoryjs.com/guides/intervals/) — intervals, transposition, inversion, simplification
-- [`musictheoryjs/scale`](https://musictheoryjs.com/guides/scales/) — scales, modes and their relations, detection, subset/superset queries, chord-scale matching (92 templates, extensible)
-- [`musictheoryjs/chord`](https://musictheoryjs.com/guides/chords/) — chords, symbol parsing, detection, voicings and voicing dictionaries, voice leading, Neo-Riemannian transforms (108 qualities, extensible)
-- [`musictheoryjs/key`](https://musictheoryjs.com/guides/keys/) — keys, signatures, Roman numerals, secondary dominants, progressions, next-chord suggestion
+- [`musictheoryjs/note`](https://musictheoryjs.com/guides/notes/) — notes (from names or MIDI numbers), every enharmonic spelling, German and fixed-do names, ranges, sorting, circle-of-fifths transposition, seeded random notes
+- [`musictheoryjs/interval`](https://musictheoryjs.com/guides/intervals/) — intervals, transposition, inversion, simplification, every spelling of a semitone count, names in words, consonance
+- [`musictheoryjs/scale`](https://musictheoryjs.com/guides/scales/) — scales, modes and their relations, detection, search by degree, tags, chord-scale matching (92 templates including the Chinese modes, extensible)
+- [`musictheoryjs/chord`](https://musictheoryjs.com/guides/chords/) — chords and slash chords, symbols with omissions and alterations, ranked recognition (key-aware), names in words, inversions, simplification, voicings, voice leading, Neo-Riemannian transforms (114 qualities, tagged, extensible)
+- [`musictheoryjs/key`](https://musictheoryjs.com/guides/keys/) — keys, signatures, the circle of fifths, enharmonic and related keys, Roman numerals, Nashville numbers, movable-do solfège, secondary dominants, progressions, next-chord suggestion
 
 **Rhythm and sequencing**
 
@@ -139,7 +141,11 @@ can split on the boundaries. Each entry links to its guide, and the
 
 **Analysis**
 
-- [`musictheoryjs/analysis`](https://musictheoryjs.com/guides/analysis/) — key detection, chord timelines with Roman numerals and cadences, modulations, pitch-class set theory with Forte set-class names, counterpoint checking, twelve-tone rows
+- [`musictheoryjs/analysis`](https://musictheoryjs.com/guides/analysis/) — key detection, chord timelines with figured Roman numerals and cadences, what each chord is doing (applied dominants, borrowed chords, the Neapolitan, augmented sixths), modulations, named sonorities, pitch-class set theory with Forte set-class names, counterpoint checking, twelve-tone rows
+
+**Instruments**
+
+- [`musictheoryjs/fretboard`](https://musictheoryjs.com/guides/fretboard/) — guitar, bass, ukulele, mandolin, banjo, or any tuning: chord shapes for diagrams, tab fingering, capo suggestions, plain-text tab
 
 **Tuning**
 
@@ -147,9 +153,9 @@ can split on the boundaries. Each entry links to its guide, and the
 
 **Files and sound**
 
-- [`musictheoryjs/midi`](https://musictheoryjs.com/guides/midi/) — Standard MIDI File read/write, retuning with per-note pitch bends
-- [`musictheoryjs/notation`](https://musictheoryjs.com/guides/notation/) — ABC and MusicXML, both directions: export scores, read them back as timed streams
-- [`musictheoryjs/audio`](https://musictheoryjs.com/guides/audio/) — FFT, pitch, chroma (FFT + constant-Q), onsets, melody transcription
+- [`musictheoryjs/midi`](https://musictheoryjs.com/guides/midi/) — Standard MIDI File read/write with instruments, controllers and the sustain pedal, key signatures, markers, lyrics, and every meter change; retuning with per-note pitch bends
+- [`musictheoryjs/notation`](https://musictheoryjs.com/guides/notation/) — ABC and MusicXML, both directions: lead sheets with chord symbols and lyrics, several parts and voices, key/time/tempo changes, tablature staves
+- [`musictheoryjs/audio`](https://musictheoryjs.com/guides/audio/) — tempo and beats, chords and key from a recording, song structure, harmonic/percussive separation, tuning detection, melody from a full mix, transcription, WAV in and out, a simple synth
 
 **Helpers**
 
@@ -166,8 +172,9 @@ back the notes, and check their answer.
 import { Chord, detectChord, chordScales } from "musictheoryjs";
 
 Chord.from("F#m7b5").noteNames(); // => ["F#4","A4","C5","E5"]
-// Detection is the inverse — it roots on the lowest note it can read a chord from.
+// Detection is the inverse — inversions come back as slash chords.
 detectChord(["F#4", "A4", "C5", "E5"])?.toString(); // => "F#m7b5"
+detectChord(["E4", "G4", "C5"])?.toString(); // => "C/E"
 // And what to play over it:
 chordScales("F#m7b5")[0].scale.name; // => "halfDiminished"
 ```
@@ -237,7 +244,46 @@ frequencyOfNote(parseNote("C4"), "Just"); // => 264
 getTuning("rast").centsForDegree(2); // => 350
 ```
 
-**Notate the result.** ABC or MusicXML out, ABC back in.
+**Read chords from a recording.** Decode audio yourself (Web Audio,
+`parseWav`) and get a beat-aligned chord timeline back.
+
+```ts no-run
+import { parseWav, toMono, detectAudioChords, detectAudioKey, trackBeats } from "musictheoryjs";
+
+const { sampleRate, channels } = parseWav(bytes);
+const samples = toMono(channels);
+trackBeats(samples, sampleRate).bpm;                      // 92.1
+detectAudioKey(samples, sampleRate)[0].key.toString();    // "G major"
+detectAudioChords(samples, sampleRate, { harmonic: true }).map((s) => s.symbol);
+// ["G", "D/F#", "Em", "C", …]
+```
+
+**Ask what a chord is doing.** Recognition ranks every reading, and the
+analysis says why a chord works in the key.
+
+```ts
+import { detectChords, chordFunction } from "musictheoryjs";
+
+detectChords(["C4", "E4", "G4", "A4"]).map((r) => r.symbol); // => ["C6", "Am7/C"]
+// Ambiguous notes take the key into account:
+detectChords(["C4", "E4", "G4", "A4"], { key: "A minor" })[0].symbol; // => "Am7/C"
+chordFunction("D7", "C major").roman; // => "V7/V"
+chordFunction("Bb", "C major").explanation; // => "bVII: borrowed from the parallel minor"
+```
+
+**Turn a riff into guitar tab.** Fingering keeps the hand still; chord shapes
+come back ready to draw.
+
+```ts
+import { tabFingering, renderTab, chordShapes, formatChordShape } from "musictheoryjs";
+
+formatChordShape(chordShapes("Bm")[0]); // => "x24432"
+tabFingering(["E2", "G2", "A2"]).events.map((e) => e.notes[0].fret); // => [0,3,0]
+renderTab(tabFingering(["E2", "G2", "A2"])).split("\n").at(-1); // => "E|-0-3---|"
+```
+
+**Notate the result.** ABC or MusicXML out — lead sheets with chord symbols
+and lyrics, several parts, tab staves — and both back in.
 
 ```ts
 import { toABC, fromABC, Scale } from "musictheoryjs";
@@ -257,11 +303,13 @@ what you import.
 | You import | Minified | Gzipped |
 | --- | --- | --- |
 | Rhythm patterns | 0.4 KB | **0.3 KB** |
-| `Note` | 4.7 KB | **2.0 KB** |
-| MIDI read | 7.6 KB | **3.3 KB** |
-| `Note`, `Scale`, `Chord` | 21.3 KB | **6.7 KB** |
-| `Key` + progressions | 34.4 KB | **11.0 KB** |
-| Everything | 120.0 KB | **41.4 KB** |
+| `Note` | 6.3 KB | **2.5 KB** |
+| MIDI read | 4.1 KB | **1.8 KB** |
+| `Note`, `Scale`, `Chord` | 30.5 KB | **10.0 KB** |
+| Guitar chord shapes | 28.6 KB | **10.0 KB** |
+| Chords from audio | 38.4 KB | **13.9 KB** |
+| `Key` + progressions | 42.1 KB | **13.5 KB** |
+| Everything | 243.2 KB | **84.0 KB** |
 
 The package is marked `sideEffects: false`, so unused areas never make it into
 the bundle in the first place.
@@ -292,7 +340,7 @@ new Note("C4").transpose(interval(4, "d")).toString(); // "Fb4"  (a diminished f
 ### Scales and chords
 
 Construct them from names or symbols, or hand the library a set of notes and
-let it tell you what they are. 92 scale templates, 108 chord qualities tested
+let it tell you what they are. 92 scale templates, 114 chord qualities tested
 against a corpus of real-world chord symbols, voicings, and detection both
 directions — including subset matching ("which scales contain these notes?").
 
@@ -397,27 +445,35 @@ and `songForm("AABA", parts)` lays sections onto one timeline.
 
 ### MIDI and audio
 
-Read and write Standard MIDI Files with a byte codec, transcribe a monophonic
-melody straight from audio samples, and pull pitch, chroma (FFT or constant-Q),
-and onsets out of a buffer with a dependency-free DSP layer — no extra
-packages.
+Read and write Standard MIDI Files with a byte codec — instruments, the
+sustain pedal and other controllers, key signatures, markers, lyrics, and
+every meter change survive the round trip — and analyse recordings with a
+dependency-free DSP layer: tempo and beats, chords and key, song sections,
+harmonic/percussive separation, the reference pitch and how far a recording
+sits from equal temperament, the melody of a full mix, and transcription.
+WAV files read and write, and a small synth renders any stream back to
+samples.
 
 ```ts no-run
-import { parseMidi, midiToNoteStream, transcribeMelody } from "musictheoryjs";
+import { parseMidi, applySustain, midiToNoteStream, analyzeHarmony, trackBeats, estimateTuning } from "musictheoryjs";
 
-analyzeHarmony(midiToNoteStream(parseMidi(midiBytes)));
-transcribeMelody(float32Samples, 44100);  // [{ pitch: A4, start, duration }, …]
+analyzeHarmony(midiToNoteStream(applySustain(parseMidi(midiBytes))));
+trackBeats(samples, 44100).beats;          // beat times in seconds
+estimateTuning(samples, 44100).referenceA4; // 432.0 for an A=432 recording
 ```
 
-Capturing audio and transcribing polyphony need a platform API or a model, so
-those stay in your app — the library takes the notes and hands back the theory.
+Capturing audio stays in your app — the library takes samples and hands back
+the theory. Polyphonic transcription (`transcribePolyphonic`) works from
+harmonic templates rather than a trained model; it is marked experimental
+and does best on clean, sustained tones.
 
 ### Notation
 
 Export notes, chords, scales, or full scores as ABC or MusicXML — key and time
-signatures, dots and tuplets, ties across barlines — ready for any notation
-program. Both formats read back in as beat-timed streams: ABC with its
-rhythm, chords, and ties, MusicXML with parts and voices resolved.
+signatures and their changes, dots and tuplets, ties across barlines, chord
+symbols, lyrics, rehearsal marks, several parts and voices, and tablature
+staves — ready for any notation program. Both formats read back in as
+beat-timed streams with their chord symbols, lyrics, and marks.
 
 ```ts
 import { toABC, fromABC, Scale } from "musictheoryjs";
@@ -469,7 +525,7 @@ pitch bends.
 
 ### Dictionaries you can extend
 
-The 108 chord qualities and 92 scales are a starting point, not a ceiling.
+The 114 chord qualities and 92 scales are a starting point, not a ceiling.
 Register your own at runtime and the whole library adopts it — building,
 symbol parsing, printing, detection, chord-scale matching, Roman numerals.
 Nothing has to be forked to teach it a chord.

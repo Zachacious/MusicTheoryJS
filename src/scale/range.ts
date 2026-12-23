@@ -8,7 +8,7 @@
  */
 
 import type { Note, NoteLike } from "../note/note.js";
-import { Note as NoteClass } from "../note/note.js";
+import { Note as NoteClass, type NoteInput } from "../note/note.js";
 import { chroma } from "../pitch/spelled.js";
 import { Scale, type ScaleLike } from "./scale.js";
 
@@ -25,8 +25,8 @@ import { Scale, type ScaleLike } from "./scale.js";
  */
 export function scaleRange(
   s: ScaleLike,
-  from: Note | NoteLike | string,
-  to: Note | NoteLike | string
+  from: NoteInput,
+  to: NoteInput
 ): Note[] {
   const theScale = Scale.from(s);
   const start = chroma(NoteClass.from(from));

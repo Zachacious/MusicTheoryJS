@@ -5,6 +5,7 @@ import { notesSoundingAt } from "musictheoryjs/analysis";
 import { detectPitch } from "musictheoryjs/audio";
 import { detectChord } from "musictheoryjs/chord";
 import { range } from "musictheoryjs/collection";
+import { type ChordShape, chordShapes } from "musictheoryjs/fretboard";
 import { interval as subpathInterval } from "musictheoryjs/interval";
 import { key } from "musictheoryjs/key";
 import { parseMidi } from "musictheoryjs/midi";
@@ -21,6 +22,7 @@ export const names: string[] = Scale.from("C4", "major").noteNames();
 export const wrong: number = Chord.from("Cmaj7").noteNames();
 export const sameClass: typeof Note = SubpathNote;
 export const sameScale: typeof Scale = SubpathScale;
+export const firstShape: ChordShape | undefined = chordShapes("C")[0];
 
 export const used = [
   Key,

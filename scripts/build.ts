@@ -20,6 +20,7 @@ const entrypoints = [
   "src/midi/index.ts",
   "src/notation/index.ts",
   "src/audio/index.ts",
+  "src/fretboard/index.ts",
   "src/tuning/index.ts",
 ];
 

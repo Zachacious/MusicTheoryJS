@@ -99,34 +99,104 @@ function spellChroma(
   return { step, alteration, octave };
 }
 
+/**
+ * Anything that names a note: a {@link Note}, a string (`"C#4"`), a plain
+ * `{step, alteration, octave}` object, or a MIDI note number (60 = C4,
+ * spelled with sharps).
+ */
+export type NoteInput = Note | NoteLike | string | number;
+
+/** A MIDI number as a spelled pitch, rejecting anything that isn't one. */
+function midiPitch(value: number): SpelledPitch {
+  if (!Number.isInteger(value)) {
+    throw new RangeError(`a MIDI note number must be an integer, got ${value}`);
+  }
+  return spellChroma(value - 12, "sharp") as SpelledPitch;
+}
+
+/** Validate a plain note object, so a wrong shape fails loudly instead of
+ * printing as "undefined4". */
+function notePartsPitch(input: NoteLike): SpelledPitch {
+  if (input === null || typeof input !== "object") {
+    throw new TypeError(
+      `expected a note name, MIDI number, or {step, alteration, octave} object, got ${input === null ? "null" : typeof input}`
+    );
+  }
+  const { step } = input;
+  const alteration = input.alteration ?? 0;
+  const octave = input.octave ?? 4;
+  if (!Number.isInteger(step) || step < 0 || step > 6) {
+    throw new RangeError(
+      `a note's step must be an integer from 0 (C) to 6 (B), got ${String(step)}`
+    );
+  }
+  if (!Number.isFinite(alteration)) {
+    throw new RangeError(
+      `a note's alteration must be a number, got ${String(alteration)}`
+    );
+  }
+  if (!Number.isInteger(octave)) {
+    throw new RangeError(
+      `a note's octave must be an integer, got ${String(octave)}`
+    );
+  }
+  return { step, alteration, octave };
+}
+
+/** Set while `Note.of` wraps a computed pitch, which needs no checks. */
+let wrapping = false;
+
+/** Parsed notes by name, shared because notes are immutable. */
+const NOTE_CACHE = new Map<string, Note>();
+const NOTE_CACHE_LIMIT = 4096;
+
 export class Note implements SpelledPitch {
   readonly step: Step;
   readonly alteration: number;
   readonly octave: number;
 
-  constructor(input: string | NoteLike) {
+  constructor(input: string | number | NoteLike) {
     const pitch =
       typeof input === "string"
         ? parseNote(input)
-        : {
-            step: input.step,
-            alteration: input.alteration ?? 0,
-            octave: input.octave ?? 4,
-          };
+        : typeof input === "number"
+          ? midiPitch(input)
+          : wrapping
+            ? (input as SpelledPitch)
+            : notePartsPitch(input);
     this.step = pitch.step;
     this.alteration = pitch.alteration;
     this.octave = pitch.octave;
     Object.freeze(this);
   }
 
-  /** Construct a note from a string (`"C#4"`) or parts. Alias for `new Note`. */
-  static from(input: string | NoteLike): Note {
-    return input instanceof Note ? input : new Note(input);
+  /** Construct a note from a string (`"C#4"`), parts, or a MIDI number
+   * (`60` = C4, black keys spelled with sharps). Alias for `new Note`. */
+  static from(input: NoteInput): Note {
+    if (input instanceof Note) return input;
+    if (typeof input === "string") {
+      // Notes are immutable, so one instance per name can be shared.
+      let note = NOTE_CACHE.get(input);
+      if (note === undefined) {
+        note = new Note(input);
+        if (NOTE_CACHE.size >= NOTE_CACHE_LIMIT) NOTE_CACHE.clear();
+        NOTE_CACHE.set(input, note);
+      }
+      return note;
+    }
+    return new Note(input);
   }
 
-  /** Wrap an existing {@link SpelledPitch} as a `Note`. */
+  /** Wrap an existing {@link SpelledPitch} as a `Note`. The pitch is taken
+   * as it is — this is the fast path the library uses for pitches it has
+   * just computed; `Note.from` checks a hand-made object first. */
   static of(pitch: SpelledPitch): Note {
-    return new Note(pitch);
+    wrapping = true;
+    try {
+      return new Note(pitch);
+    } finally {
+      wrapping = false;
+    }
   }
 
   /**
@@ -220,22 +290,22 @@ export class Note implements SpelledPitch {
   }
 
   /** The spelled interval from this note up to `other`. */
-  intervalTo(other: NoteLike | string): Interval {
+  intervalTo(other: NoteInput): Interval {
     return intervalBetween(this, Note.from(other));
   }
 
   /** True when `other` has identical spelling (letter, alteration, octave). */
-  equals(other: NoteLike | string): boolean {
+  equals(other: NoteInput): boolean {
     return spelledEquals(this, Note.from(other));
   }
 
   /** True when `other` sounds the same in 12-TET, regardless of spelling. */
-  isEnharmonic(other: NoteLike | string): boolean {
+  isEnharmonic(other: NoteInput): boolean {
     return pitchesEnharmonic(this, Note.from(other));
   }
 
   /** Ordering by sounding pitch: negative if this is lower than `other`. */
-  compareTo(other: NoteLike | string): number {
+  compareTo(other: NoteInput): number {
     return chroma(this) - chroma(Note.from(other));
   }
 
@@ -257,7 +327,7 @@ export class Note implements SpelledPitch {
 }
 
 /** Functional shorthand for `Note.from`. */
-export function note(input: string | NoteLike): Note {
+export function note(input: NoteInput): Note {
   return Note.from(input);
 }
 
@@ -273,7 +343,7 @@ export function note(input: string | NoteLike): Note {
  * ```
  */
 export function transposeNotes(
-  notes: ReadonlyArray<Note | NoteLike | string>,
+  notes: ReadonlyArray<NoteInput>,
   iv: IntervalLike
 ): Note[] {
   const interval = asInterval(iv);
@@ -300,10 +370,7 @@ export function transposeNotes(
  * transposeFifths("C4", -6).toString({ octave: false }); // => "Gb"
  * ```
  */
-export function transposeFifths(
-  input: Note | NoteLike | string,
-  count: number
-): Note {
+export function transposeFifths(input: NoteInput, count: number): Note {
   // Spelling falls out of the diatonic step count: six fifths up spans 24
   // letters and lands on F#, six down lands on Gb.
   return Note.from(input).transpose(intervalFifths(count));
@@ -321,7 +388,7 @@ export function transposeFifths(
  * ```
  */
 export function sortNotes(
-  notes: ReadonlyArray<Note | NoteLike | string>,
+  notes: ReadonlyArray<NoteInput>,
   descending = false
 ): Note[] {
   const sorted = notes
@@ -343,7 +410,7 @@ export function sortNotes(
  * ```
  */
 export function sortNotesUnique(
-  notes: ReadonlyArray<Note | NoteLike | string>,
+  notes: ReadonlyArray<NoteInput>,
   descending = false
 ): Note[] {
   const seen = new Set<string>();

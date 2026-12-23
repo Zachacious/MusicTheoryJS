@@ -8,7 +8,13 @@
  * quality; only the tritone is ambiguous, settled by a sharp/flat preference.
  */
 
-import { type Interval, type Quality, interval } from "./interval.js";
+import {
+  type Interval,
+  type Quality,
+  interval,
+  intervalQuality,
+  makeInterval,
+} from "./interval.js";
 
 /** Anything the ergonomic layer accepts as an interval: a spelled
  * {@link Interval}, a name like `"P5"`, or a bare semitone count. */
@@ -60,7 +66,7 @@ export function tryParseInterval(name: string): Interval | null {
     // `|| 0` keeps a negated unison at 0, never -0.
     return remember(
       name,
-      sign ? { steps: -iv.steps || 0, semitones: -iv.semitones || 0 } : iv
+      sign ? makeInterval(-iv.steps || 0, -iv.semitones || 0) : iv
     );
   } catch {
     // Well-formed but impossible, e.g. "M5": no major fifth exists.
@@ -100,7 +106,7 @@ export function parseInterval(name: string): Interval {
   );
   return remember(
     name,
-    sign ? { steps: -iv.steps || 0, semitones: -iv.semitones || 0 } : iv
+    sign ? makeInterval(-iv.steps || 0, -iv.semitones || 0) : iv
   );
 }
 
@@ -138,8 +144,80 @@ export function intervalFromSemitones(
   const steps = (table[pc] as number) + 7 * octaves;
   // Rebuild from the magnitude so an input of -0 yields plain zeros.
   return semitones < 0
-    ? { steps: -steps, semitones: -magnitude }
-    : { steps, semitones: magnitude };
+    ? makeInterval(-steps, -magnitude)
+    : makeInterval(steps, magnitude);
+}
+
+/** How far a quality sits from the plain one: 0 for P/M/m, else the A/d count. */
+function alterationLevel(x: Interval): number {
+  const { quality, count } = intervalQuality(x);
+  return quality === "A" || quality === "d" ? count : 0;
+}
+
+/**
+ * Every spelling of a semitone count as an interval, most common first: 6 →
+ * A4 and d5, 3 → m3 and A2, 0 → P1 and d2. Plain qualities (perfect, major,
+ * minor) come first, then single augmented/diminished, then doubles; ties
+ * list the smaller interval number first. Negative counts give descending
+ * intervals (without the unison spellings, which have no direction);
+ * counts past an octave give compound ones.
+ *
+ * @param options.maxAlteration - The most stacked augmentations or
+ *   diminutions to include. Default 1 (A and d); 2 adds AA and dd.
+ * @throws {RangeError} when `semitones` is not an integer or `maxAlteration`
+ *   is negative.
+ *
+ * @example
+ * ```ts
+ * import { intervalSpellings, intervalName } from "musictheoryjs";
+ * intervalSpellings(6).map(intervalName); // => ["A4", "d5"]
+ * intervalSpellings(3).map(intervalName); // => ["m3", "A2"]
+ * intervalSpellings(7).map(intervalName); // => ["P5", "d6"]
+ * intervalSpellings(-4).map(intervalName); // => ["-M3", "-d4"]
+ * intervalSpellings(6, { maxAlteration: 2 }).map(intervalName); // => ["A4", "d5", "AA3", "dd6"]
+ * intervalSpellings(6).map(String); // => ["A4", "d5"]
+ * ```
+ */
+export function intervalSpellings(
+  semitones: number,
+  options: { maxAlteration?: number } = {}
+): Interval[] {
+  if (!Number.isInteger(semitones)) {
+    throw new RangeError(`semitone count must be an integer, got ${semitones}`);
+  }
+  const maxAlteration = options.maxAlteration ?? 1;
+  if (!Number.isInteger(maxAlteration) || maxAlteration < 0) {
+    throw new RangeError(
+      `maxAlteration must be a non-negative integer, got ${maxAlteration}`
+    );
+  }
+  const magnitude = Math.abs(semitones);
+  const sign = semitones < 0 ? -1 : 1;
+  // Each alteration level moves a spelling at most one letter from the
+  // conventional one, so a window of maxAlteration + 1 letters each side
+  // covers every candidate.
+  const centre =
+    (SHARP_STEPS[magnitude % 12] as number) + 7 * Math.floor(magnitude / 12);
+  const found: { iv: Interval; level: number }[] = [];
+  // A descending interval needs at least one letter of motion: a unison has
+  // no direction, so {steps: 0, semitones: -1} would read as d1, not -A1.
+  const lowest = sign < 0 ? 1 : 0;
+  for (
+    let steps = Math.max(lowest, centre - maxAlteration - 1);
+    steps <= centre + maxAlteration + 1;
+    steps++
+  ) {
+    const candidate = makeInterval(steps, magnitude);
+    const level = alterationLevel(candidate);
+    if (level > maxAlteration) continue;
+    found.push({
+      iv: sign < 0 ? makeInterval(-steps, -magnitude) : candidate,
+      level,
+    });
+  }
+  // Stable sort keeps ascending interval numbers within a level.
+  found.sort((a, b) => a.level - b.level);
+  return found.map((f) => f.iv);
 }
 
 /**

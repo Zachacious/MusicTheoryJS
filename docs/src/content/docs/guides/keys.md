@@ -211,6 +211,46 @@ a.romanNumeral(Chord.from("C")); // "III"
 For full harmonic analysis of a performance — detecting the key, labelling a
 chord timeline, and finding cadences — see [Analysis](/guides/analysis/).
 
+## The circle of fifths
+
+```ts
+import { circleOfFifths, keyFromSignature, enharmonicKey, practicalKey, neighborKeys, keyDistance, closelyRelatedKeys } from "musictheoryjs";
+
+circleOfFifths().map((e) => e.major.tonic.toString({ octave: false }));
+// ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"]
+keyFromSignature(-3).major.toString();   // "Eb major"
+keyFromSignature(-3).minor.toString();   // "C minor"
+enharmonicKey("C# major")?.toString();   // "Db major"
+practicalKey("G# major").toString();     // "Ab major"  (8 sharps → 4 flats)
+neighborKeys("G major").dominant.toString(); // "D major"
+keyDistance("C major", "A major");       // 3
+closelyRelatedKeys("C major").map(String);
+// ["A minor", "G major", "E minor", "F major", "D minor"]
+```
+
+## Nashville numbers
+
+Nashville numbers write a chart as scale degrees, so it plays in any key.
+Degrees are measured against the major scale of the tonic.
+
+```ts
+import { formatNashville, parseNashville } from "musictheoryjs";
+
+formatNashville(["C", "F", "G/B", "Am", "Dm7", "Bb"], "C major"); // "1 4 5/7 6m 2m7 b7"
+parseNashville("1 4 5/7 6m", "G major").map((c) => c.chord.toString());
+// ["G", "C", "D/F#", "Em"]
+```
+
+## Movable-do solfège
+
+```ts
+import { solfege } from "musictheoryjs";
+
+["C4", "E4", "G4", "F#4", "Bb4"].map((n) => solfege(n, "C major")); // ["do", "mi", "sol", "fi", "te"]
+solfege("C5", "A minor");                 // "me"  (do-based minor)
+solfege("C5", "A minor", { minor: "la" }); // "do"  (la-based minor, as in Kodály)
+```
+
 ## Try it live
 
 A ii–V–I in B♭, voiced and played on a timeline:

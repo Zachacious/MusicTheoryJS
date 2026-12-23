@@ -234,6 +234,58 @@ notes, and check a student's played MIDI against them.
 **Format conversion.** ABC in, MusicXML out — or MusicXML in, ABC out — with
 the theory layer available in between to transpose, respell, or re-key.
 
+## Lead sheets
+
+Score events can carry a chord `symbol` (written above the staff, whether
+or not it sounds), a `lyric`, a rehearsal `mark`, and `key`,
+`timeSignature`, or `tempo` changes (key and meter changes start a
+measure). MusicXML writes symbols as `<harmony>`, so notation programs show
+real chord symbols; ABC writes them in quotes, and lyrics as `w:` lines.
+
+```ts
+import { toMusicXML, fromMusicXML, toABC } from "musictheoryjs";
+
+const song = {
+  key: "G major",
+  events: [
+    { notes: ["B4"], duration: "2", symbol: "G", lyric: "Hel", mark: "A" },
+    { notes: ["A4"], duration: "2", symbol: "D/F#", lyric: "lo" },
+  ],
+};
+fromMusicXML(toMusicXML(song)).parts[0].harmony.map((h) => h.chord.toString()); // ["G", "D/F#"]
+toABC(song).includes('"D/F#"A4'); // true
+```
+
+## Parts, voices, and tablature
+
+A score with `parts` writes one part per instrument; each part has `events`
+or several `voices`, and a `clef`. For tablature, `tabPart` from the
+[fretboard module](/guides/fretboard/) fingers the notes and returns a part
+that `toMusicXML` writes as a tab staff, with the tuning and a string and
+fret on every note. (The fingering code lives in the fretboard module, so
+scores without tab don't load it.)
+
+```ts
+import { tabPart } from "musictheoryjs";
+
+const xml = toMusicXML({
+  parts: [
+    { name: "Voice", events: [{ notes: ["E4"], duration: "1", lyric: "Ah" }] },
+    { name: "Bass", clef: "bass", events: [{ notes: ["C2"], duration: "1" }] },
+    tabPart([["C3", "E3", "G3"]], { instrument: "guitar", duration: "1" }),
+  ],
+});
+fromMusicXML(xml).parts[2].tab.map((t) => [t.string, t.fret]); // [[1, 3], [2, 2], [3, 0]]
+```
+
+A timed stream keeps its rhythm: `tabPart(melody(...))`. To give the
+positions yourself, use a part with `tab` set to an instrument (from
+`fretted`) and `positions` on every event.
+
+`fromMusicXML` returns each part's `harmony`, `lyrics`, and `tab`, plus the
+score's `marks` and key, time, and tempo changes; `fromABC` returns the
+same for ABC, with each `V:` voice in `voices`.
+
 ## Try it live
 
 ```ts live

@@ -7,10 +7,15 @@
  */
 
 export type {
+  Clef,
+  MultiPartScore,
   NotationOptions,
   Score,
   ScoreEvent,
+  ScoreFrontMatter,
   ScoreInput,
+  ScorePart,
+  TabPosition,
 } from "./score.js";
 export * from "./abc.js";
 export * from "./abc-parse.js";

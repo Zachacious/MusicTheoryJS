@@ -23,10 +23,12 @@ describe("detectChord", () => {
   });
 
   test("finds a root among non-bass notes when needed", () => {
-    // G B D is a G major triad regardless of note order
+    // G B D is a G major triad regardless of note order; with D lowest it
+    // is the second inversion, written as a slash chord.
     const chord = detectChord(["D4", "G4", "B4"]);
     expect(chord?.root.letter).toBe("G");
-    expect(chord?.toString()).toBe("G");
+    expect(chord?.toString()).toBe("G/D");
+    expect(chord?.quality).toBe("maj");
   });
 
   test("returns null when nothing matches", () => {

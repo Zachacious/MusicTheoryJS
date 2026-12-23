@@ -114,7 +114,7 @@ detects scales from notes — see the [scales guide](/guides/scales/).
 | `chord.major()` / `chord.majored()` | `Chord.of(chord.root, "maj")` — build the quality you want |
 | `chord.isMajor()` | `chord.quality === "maj"` |
 | `chord.invert()` / `chord.inverted()` | `chord.invert()` (immutable — returns a new chord) |
-| `chord.baseScale` | gone — qualities come from a 108-entry dictionary |
+| `chord.baseScale` | gone — qualities come from a 114-entry dictionary |
 
 ```ts
 import { Chord, invertChord, parseChordSymbol } from "musictheoryjs";

@@ -18,6 +18,43 @@ import { CHORD_DEFINITIONS } from "./templates.js";
 
 /** Symbols pulled from the wild: jazz charts, pop/rock tabs, hymnals. */
 const CORPUS: readonly string[] = [
+  // Slash chords and inversions (pop, worship, and piano charts)
+  "C/E",
+  "C/G",
+  "G/B",
+  "D/F#",
+  "Am/G",
+  "F/C",
+  "Bb/D",
+  "Em7/D",
+  "Cmaj7/B",
+  "Dsus4/A",
+  "Ab/C",
+  "Gm7/C",
+  "Fmaj7/A",
+  "E7/G#",
+  "C/D",
+  "Db/Eb",
+  "F#m7b5/C",
+  // Omissions and parenthesised alterations (jazz and fake books)
+  "Cmaj7no5",
+  "C7(no3)",
+  "G7(b9)",
+  "G7(b9,#11)",
+  "A7(#5)",
+  "D7(b9,b13)",
+  "Cm(maj7)",
+  "Cm(add9)",
+  "C(add9)",
+  "Fmaj7(#11)",
+  "Bb13(#11)",
+  "E7(#9)",
+  "Dm7(11)",
+  "C7(13)",
+  "Em7(b5)",
+  "Gm(maj9)",
+  "C7sus2",
+  "Bm7(add11)",
   // Plain triads and power chords
   "C",
   "F#",
@@ -164,8 +201,8 @@ describe("real-world chord symbol corpus", () => {
 });
 
 describe("chord dictionary invariants", () => {
-  test("the dictionary holds 108 qualities", () => {
-    expect(CHORD_DEFINITIONS.length).toBe(108);
+  test("the dictionary holds 114 qualities", () => {
+    expect(CHORD_DEFINITIONS.length).toBe(114);
   });
 
   test("canonical names are unique", () => {

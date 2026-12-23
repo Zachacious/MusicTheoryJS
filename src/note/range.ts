@@ -9,7 +9,12 @@
  */
 
 import { chroma } from "../pitch/spelled.js";
-import { type EnharmonicPreference, Note, type NoteLike } from "./note.js";
+import {
+  type EnharmonicPreference,
+  Note,
+  type NoteInput,
+  type NoteLike,
+} from "./note.js";
 
 /**
  * Every chromatic note from `from` to `to`, inclusive, in order.
@@ -25,8 +30,8 @@ import { type EnharmonicPreference, Note, type NoteLike } from "./note.js";
  * ```
  */
 export function noteRange(
-  from: Note | NoteLike | string,
-  to: Note | NoteLike | string,
+  from: NoteInput,
+  to: NoteInput,
   options: { prefer?: EnharmonicPreference } = {}
 ): Note[] {
   const start = chroma(Note.from(from));

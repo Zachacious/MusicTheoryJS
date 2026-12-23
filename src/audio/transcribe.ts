@@ -4,8 +4,9 @@
  * Built from the existing pieces — YIN pitch detection frame by frame, an RMS
  * silence gate, and spectral-flux onsets to separate repeated notes. Frames
  * that agree on a pitch merge into notes; blips shorter than the minimum are
- * dropped. Strictly monophonic: one voice at a time (polyphony belongs to a
- * client app with a suitable model).
+ * dropped. Strictly monophonic: one voice at a time. For a full mix see
+ * `extractMelody`; for several notes at once, the experimental
+ * `transcribePolyphonic`.
  */
 
 import type { NoteEvent, NoteStream } from "../analysis/types.js";

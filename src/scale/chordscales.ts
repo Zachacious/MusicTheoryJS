@@ -7,10 +7,10 @@
  */
 
 import { Chord, type ChordLike } from "../chord/chord.js";
+import { transpose } from "../interval/interval.js";
 import { mod } from "../math/index.js";
-import type { Note } from "../note/note.js";
+import { type Note, Note as NoteClass } from "../note/note.js";
 import { pcsetHas, pcsetIsSubset, pcsetMask } from "../pitch/pcset.js";
-import { pitchClass } from "../pitch/spelled.js";
 import { Scale } from "./scale.js";
 import {
   SCALE_DEFINITIONS,
@@ -91,7 +91,6 @@ export function chordScales(
   }
 
   const chordMask = pcsetMask(c.intervals.map((iv) => iv.semitones));
-  const rootPc = c.root.pitchClass;
   /** A scale is an avoid note when it sits a semitone above a chord tone. */
   const isAvoid = (rel: number): boolean =>
     !pcsetHas(chordMask, rel) && pcsetHas(chordMask, rel - 1);
@@ -112,16 +111,20 @@ export function chordScales(
     }
     const score =
       1 - 0.15 * avoidCount - 0.02 * Math.abs(def.intervals.length - 7);
-    scored.push({ def, score: Number(score.toFixed(4)), order });
+    scored.push({ def, score: Math.round(score * 1e4) / 1e4, order });
   }
 
   scored.sort((a, b) => b.score - a.score || a.order - b.order);
 
   return scored.slice(0, maxResults).map(({ def, score }) => {
     const scale = Scale.from(c.root, def.name);
-    const avoidNotes = scale.notes.filter((n) =>
-      isAvoid(mod(pitchClass(n) - rootPc, 12))
-    );
+    // Spell only the avoid degrees, not the whole scale.
+    const avoidNotes: Note[] = [];
+    for (const iv of def.intervals) {
+      if (isAvoid(mod(iv.semitones, 12))) {
+        avoidNotes.push(NoteClass.of(transpose(c.root, iv)));
+      }
+    }
     return { scale, avoidNotes, score };
   });
 }

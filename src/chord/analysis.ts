@@ -9,10 +9,10 @@
  * symbol.
  */
 
-import { Note, type NoteLike } from "../note/note.js";
+import type { NoteInput } from "../note/note.js";
 import { pcsetMask, pcsetSize, pcsetTranspose } from "../pitch/pcset.js";
-import { pitchClass as pitchClassOf } from "../pitch/spelled.js";
-import { Chord } from "./chord.js";
+import type { Chord } from "./chord.js";
+import { type DetectChordsOptions, bestChordReading } from "./recognize.js";
 import {
   CHORD_DEFINITIONS,
   CHORD_TEMPLATES,
@@ -61,32 +61,31 @@ export function detectQuality(
 }
 
 /**
- * Identify the chord formed by a set of notes. Every note is tried as a
- * potential root; the first exact template match is returned, preferring the
- * lowest note as the root when it yields a match.
+ * Identify the chord formed by a set of notes: the best reading from
+ * `detectChords`, so an inversion comes back as a slash chord
+ * (`E G C` → `C/E`) and a chord with its fifth left out still reads
+ * (`C E B` → `Cmaj7(no5)`). Notes may be names, {@link Note}s, or MIDI
+ * numbers. Options are those of `detectChords`: give a `key` when you know
+ * it, since the same notes can be different chords in different keys.
  *
- * @returns a {@link Chord} (with its detected quality and the matched root), or
- *   `null` if no known chord fits.
+ * @returns the chord, or `null` if no reading fits.
+ *
+ * @example
+ * ```ts
+ * import { detectChord } from "musictheoryjs";
+ * detectChord(["G4", "B4", "D5", "F5"])?.toString(); // => "G7"
+ * detectChord(["E4", "G4", "C5"])?.toString(); // => "C/E"
+ * detectChord([60, 64, 67])?.toString(); // => "C"
+ * detectChord(["C4", "C#4", "D4"]); // => null
+ * detectChord(["C4", "E4", "G4", "A4"])?.toString(); // => "C6"
+ * detectChord(["C4", "E4", "G4", "A4"], { key: "A minor" })?.toString(); // => "Am7/C"
+ * ```
  */
 export function detectChord(
-  notes: ReadonlyArray<Note | NoteLike | string>
+  notes: ReadonlyArray<NoteInput>,
+  options: DetectChordsOptions = {}
 ): Chord | null {
-  const parsed = notes.map((n) => Note.from(n));
-  if (parsed.length === 0) return null;
-
-  const mask = pcsetMask(parsed.map((n) => pitchClassOf(n)));
-
-  // Try the lowest-sounding note first, then upward, as the root — so
-  // symmetric chords (aug, dim7) and unsorted input still root on the bass.
-  const rootOrder = [...parsed].sort((a, b) => a.compareTo(b));
-  for (const root of rootOrder) {
-    const rootPc = pitchClassOf(root);
-    const quality = maskToQualities().get(pcsetTranspose(mask, -rootPc))?.[0];
-    if (quality) {
-      return Chord.of(root, quality);
-    }
-  }
-  return null;
+  return bestChordReading(notes, options);
 }
 
 /** The pitch-class mask of a named quality, rooted on its own root. */

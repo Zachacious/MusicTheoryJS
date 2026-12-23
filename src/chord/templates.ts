@@ -142,6 +142,7 @@ const DEFS = [
   ["sus4", "P1 P4 P5", "sus4", "sus"],
   ["sus24", "P1 M2 P4 P5", "sus24", "sus4add9", "sus2sus4"],
   ["dom7sus4", "P1 P4 P5 m7", "7sus4", "7sus"],
+  ["dom7sus2", "P1 M2 P5 m7", "7sus2"],
   ["dom9sus4", "P1 P4 P5 m7 M9", "9sus4", "9sus"],
   ["dom13sus4", "P1 P4 P5 m7 M9 M13", "13sus4", "13sus"],
   [
@@ -205,6 +206,17 @@ const DEFS = [
   ["aug", "P1 M3 A5", "aug", "+", "+5"],
   ["augAdd9", "P1 M3 A5 M9", "+add9", "M#5add9"],
   ["augAdds9", "P1 M3 A5 A9", "+add#9"],
+
+  // == Beyond stacked thirds ==
+  // Listed last: each shares a pitch-class set with an earlier quality
+  // (Ger+6 with dom7, Fr+6 with 7b5, It+6 with 7no5), so mask-only lookups
+  // keep returning the earlier one; the spelled augmented sixth is what
+  // tells them apart.
+  ["it6", "P1 M3 A6", "It+6", "It6", "it+6", "italian6"],
+  ["fr6", "P1 M3 A4 A6", "Fr+6", "Fr6", "fr+6", "french6"],
+  ["ger6", "P1 M3 P5 A6", "Ger+6", "Ger6", "ger+6", "german6"],
+  ["splitThird", "P1 M3 P5 A9", "add#9", "split3"],
+  ["quintal", "P1 P5 M9 M13", "quintal", "5ths"],
 ] as const;
 
 /** Canonical quality names of the built-in chord templates. */
@@ -227,19 +239,82 @@ export interface ChordDefinition {
   readonly suffix: string;
   /** Further accepted symbol suffixes, e.g. `"ø"`. */
   readonly aliases: readonly string[];
+  /** Extra tags given to {@link addChordType}. Built-ins carry none here;
+   * `chordTags` adds the tags every quality earns from its intervals. */
+  readonly tags?: readonly string[];
 }
+
+/**
+ * Qualities a musician meets every day. Recognition ranks these ahead of
+ * rarer readings of the same notes.
+ */
+const COMMON_QUALITIES: ReadonlySet<string> = new Set([
+  "power",
+  "maj",
+  "min",
+  "dim",
+  "aug",
+  "sus2",
+  "sus4",
+  "add9",
+  "maj6",
+  "min6",
+  "maj69",
+  "maj7",
+  "dom7",
+  "min7",
+  "min7b5",
+  "dim7",
+  "maj9",
+  "dom9",
+  "min9",
+  "dom7sus4",
+  "dom13",
+  "min11",
+]);
+
+/** Qualities that exist mostly as a spelling of something else, or that
+ * appear rarely enough that recognition should try other readings first. */
+const RARE_QUALITIES: ReadonlySet<string> = new Set([
+  "maj6s11",
+  "maj69s11",
+  "quartal",
+  "quintal",
+  "majb5",
+  "mins5",
+  "minAdd4",
+  "maj7b6",
+  "maj7add13",
+  "maj7s9s11",
+  "dom7b6",
+  "dom7b9s9",
+  "min7s5",
+  "min9s5",
+  "minb6maj7",
+  "minb6b9",
+  "dimMaj7",
+  "dim7Maj7",
+  "augAdds9",
+  "maj7sus4",
+  "maj9sus4",
+  "maj7s5sus4",
+  "maj9s5sus4",
+  "dom7s5sus4",
+]);
 
 /**
  * Every built-in chord quality, in dictionary order (the order detection uses
  * to break ties between qualities that share a pitch-class set).
  */
 const BUILTIN_DEFINITIONS: readonly ChordDefinition[] = DEFS.map(
-  ([name, intervals, suffix, ...aliases]) => ({
-    name,
-    intervals: intervals.split(" ").map(parseInterval),
-    suffix,
-    aliases,
-  })
+  ([name, intervals, suffix, ...aliases]) => {
+    return {
+      name,
+      intervals: intervals.split(" ").map(parseInterval),
+      suffix,
+      aliases,
+    };
+  }
 );
 
 /**
@@ -357,6 +432,8 @@ export function addChordType(
   options: {
     readonly suffix?: string;
     readonly aliases?: readonly string[];
+    /** Extra tags, merged with the ones derived from the intervals. */
+    readonly tags?: readonly string[];
   } = {}
 ): void {
   indexDefinition({
@@ -364,6 +441,9 @@ export function addChordType(
     intervals: parseTemplate(intervals),
     suffix: options.suffix ?? name,
     aliases: options.aliases ?? [],
+    ...(options.tags !== undefined && options.tags.length > 0
+      ? { tags: options.tags }
+      : {}),
   });
   dictionaryVersion++;
 }
@@ -431,4 +511,24 @@ function parseTemplate(
   return list.map((iv) =>
     typeof iv === "number" ? intervalFromSemitones(iv) : parseInterval(iv)
   );
+}
+
+/**
+ * How often a quality turns up: 0 common, 1 ordinary, 2 rare. Recognition
+ * uses this to order readings that fit the notes equally well; tag a
+ * registered quality `"common"` or `"rare"` to move it.
+ *
+ * @example
+ * ```ts
+ * import { chordCommonness } from "musictheoryjs";
+ * chordCommonness("min7"); // => 0
+ * chordCommonness("dom7b9"); // => 1
+ * chordCommonness("mins5"); // => 2
+ * ```
+ */
+export function chordCommonness(quality: ChordQuality): 0 | 1 | 2 {
+  const def = CHORD_DEFINITIONS.find((d) => d.name === quality);
+  if (COMMON_QUALITIES.has(quality) || def?.tags?.includes("common")) return 0;
+  if (RARE_QUALITIES.has(quality) || def?.tags?.includes("rare")) return 2;
+  return 1;
 }

@@ -20,6 +20,8 @@
  */
 
 import type { NoteEvent, NoteStream } from "../analysis/types.js";
+import { Chord } from "../chord/chord.js";
+import { tryParseChordSymbol } from "../chord/parse.js";
 import { keySignatureOf } from "../key/key.js";
 import { Note } from "../note/note.js";
 import type { Step } from "../pitch/spelled.js";
@@ -29,6 +31,7 @@ import {
   tryParseTimeSignature,
 } from "../rhythm/meter.js";
 import { relativeTonic } from "../scale/modes.js";
+import type { TimedChordSymbol, TimedText } from "./musicxml-parse.js";
 
 const EPS = 1e-6;
 
@@ -164,8 +167,38 @@ export interface ParsedABC {
   readonly notes: Note[];
   /** The tune in time, measured in quarter-note beats: durations read
    * against the unit note length, rests as gaps, chords stacked at one
-   * onset, tuplets scaled, and ties merged into single events. */
+   * onset, tuplets scaled, and ties merged into single events. Several
+   * voices (`V:`) sound together, merged by start time. */
   readonly stream: NoteStream;
+  /** Each voice on its own, in the order they first appear. */
+  readonly voices: readonly ABCVoice[];
+  /** Chord symbols (`"Am7"`) from every voice, in time order. */
+  readonly harmony: readonly TimedChordSymbol[];
+  /** Lyric syllables from `w:` lines (first voice). */
+  readonly lyrics: readonly TimedText[];
+  /** Part labels (`P:` inline fields), first voice. */
+  readonly marks: readonly TimedText[];
+  /** Tempo changes after the header (`[Q:...]`), first voice. */
+  readonly tempoChanges: readonly {
+    readonly start: number;
+    readonly tempo: number;
+  }[];
+  /** Key changes after the header (`[K:...]`), as written, first voice. */
+  readonly keyChanges: readonly {
+    readonly start: number;
+    readonly key: string;
+  }[];
+}
+
+/** One voice of an ABC tune. */
+export interface ABCVoice {
+  /** The voice's id from `V:` (`"1"` when the tune declares none). */
+  readonly id: string;
+  /** The `name="..."` of its `V:` line, when given. */
+  readonly name?: string;
+  readonly stream: NoteStream;
+  readonly harmony: readonly TimedChordSymbol[];
+  readonly lyrics: readonly TimedText[];
 }
 
 /** Header lines look like `X:1` — a single letter, a colon, then the value. */
@@ -274,6 +307,7 @@ function parseTempo(
 export function fromABC(abc: string): ParsedABC {
   const headers: Record<string, string> = {};
   const bodyLines: string[] = [];
+  const voiceDeclarations: string[] = [];
   for (const line of abc.split(/\r?\n/)) {
     const trimmed = line.replace(/%.*$/, "").trim();
     if (trimmed === "") continue;
@@ -281,11 +315,14 @@ export function fromABC(abc: string): ParsedABC {
     // `K:` closes the header in ABC; anything after it is body, even if a
     // later line happens to look like `A:` (a note followed by a colon).
     if (header && !("K" in headers)) {
+      // Voice declarations in the header name voices; they don't switch.
+      if (header[1] === "V") {
+        voiceDeclarations.push((header[2] as string).trim());
+        continue;
+      }
       headers[header[1] as string] = (header[2] as string).trim();
       continue;
     }
-    // Except lyric and voice lines, which carry words, not music.
-    if (/^[wWV]:/.test(trimmed)) continue;
     bodyLines.push(trimmed);
   }
 
@@ -313,14 +350,61 @@ export function fromABC(abc: string): ParsedABC {
   const compound = ts !== null && meterClass(ts) === "compound";
   const barUnits = (ts === null ? 1 : barWholeNotes(ts)) / unitLength;
 
-  const tokens: TimedToken[] = [];
   const notes: Note[] = [];
-  // Measure-local accidentals, letter+octave → alteration, cleared at bars.
-  const measure = new Map<string, number>();
-  // Inflections owed to tied-over notes; these survive the barline.
-  const tiedAlteration = new Map<string, number>();
-  let tuplet: { factor: number; left: number } | null = null;
-  let broken: { longFirst: boolean; depth: number } | null = null;
+
+  /** Everything one voice accumulates while its lines are read. */
+  interface VoiceState {
+    readonly id: string;
+    name?: string;
+    readonly tokens: TimedToken[];
+    /** Measure-local accidentals, letter+octave → alteration. */
+    readonly measure: Map<string, number>;
+    /** Inflections owed to tied-over notes; these survive the barline. */
+    readonly tiedAlteration: Map<string, number>;
+    signature: Record<string, number>;
+    tuplet: { factor: number; left: number } | null;
+    broken: { longFirst: boolean; depth: number } | null;
+    /** Things written before a token, keyed by that token's index. */
+    readonly symbols: { index: number; chord: Chord }[];
+    readonly marks: { index: number; text: string }[];
+    readonly tempos: { index: number; tempo: number }[];
+    readonly keys: { index: number; key: string }[];
+    readonly lyrics: { index: number; text: string }[];
+    /** Index of the first token of the last music line, for `w:`. */
+    lineStart: number;
+  }
+  const voices = new Map<string, VoiceState>();
+  const voiceFor = (id: string): VoiceState => {
+    let v = voices.get(id);
+    if (v === undefined) {
+      v = {
+        id,
+        tokens: [],
+        measure: new Map(),
+        tiedAlteration: new Map(),
+        signature: { ...signature },
+        tuplet: null,
+        broken: null,
+        symbols: [],
+        marks: [],
+        tempos: [],
+        keys: [],
+        lyrics: [],
+        lineStart: 0,
+      };
+      voices.set(id, v);
+    }
+    return v;
+  };
+  const declaredVoice = (field: string): VoiceState => {
+    const match = /^(\S+)(.*)$/.exec(field.trim());
+    const v = voiceFor(match?.[1] ?? "1");
+    const name = /name="([^"]*)"/.exec(match?.[2] ?? "")?.[1];
+    if (name !== undefined) v.name = name;
+    return v;
+  };
+  const declared = voiceDeclarations.map(declaredVoice);
+  let voice = declared[0] ?? voiceFor("1");
 
   const resolve = (
     accidental: string,
@@ -334,12 +418,15 @@ export function fromABC(abc: string): ParsedABC {
     let alteration: number;
     if (accidental !== "") {
       alteration = ACCIDENTAL_VALUES.find(([m]) => m === accidental)?.[1] ?? 0;
-      measure.set(key, alteration);
+      voice.measure.set(key, alteration);
     } else {
       alteration =
-        measure.get(key) ?? tiedAlteration.get(key) ?? signature[upper] ?? 0;
+        voice.measure.get(key) ??
+        voice.tiedAlteration.get(key) ??
+        voice.signature[upper] ??
+        0;
     }
-    tiedAlteration.delete(key);
+    voice.tiedAlteration.delete(key);
     return Note.of({ step: LETTER_STEP[upper] as Step, alteration, octave });
   };
 
@@ -349,22 +436,25 @@ export function fromABC(abc: string): ParsedABC {
   };
 
   const push = (token: TimedToken): void => {
-    if (tuplet !== null) {
-      scale(token, tuplet.factor);
-      tuplet = tuplet.left > 1 ? { ...tuplet, left: tuplet.left - 1 } : null;
+    if (voice.tuplet !== null) {
+      scale(token, voice.tuplet.factor);
+      voice.tuplet =
+        voice.tuplet.left > 1
+          ? { ...voice.tuplet, left: voice.tuplet.left - 1 }
+          : null;
     }
-    if (broken !== null) {
-      const prev = tokens[tokens.length - 1];
+    if (voice.broken !== null) {
+      const prev = voice.tokens[voice.tokens.length - 1];
       if (prev !== undefined) {
-        const depth = broken.depth - 1;
+        const depth = voice.broken.depth - 1;
         const long = BROKEN_LONG[depth] as number;
         const short = BROKEN_SHORT[depth] as number;
-        scale(prev, broken.longFirst ? long : short);
-        scale(token, broken.longFirst ? short : long);
+        scale(prev, voice.broken.longFirst ? long : short);
+        scale(token, voice.broken.longFirst ? short : long);
       }
-      broken = null;
+      voice.broken = null;
     }
-    tokens.push(token);
+    voice.tokens.push(token);
   };
 
   const readFactor = (
@@ -380,7 +470,69 @@ export function fromABC(abc: string): ParsedABC {
     };
   };
 
+  /** An inline or line field inside the body: voice, key, part, tempo. */
+  const field = (letter: string, value: string): void => {
+    const at = voice.tokens.length;
+    if (letter === "V") {
+      voice = declaredVoice(value);
+    } else if (letter === "K") {
+      try {
+        const next: Record<string, number> = {};
+        for (const acc of keySignatureOf(abcKeyToName(value)).accidentals) {
+          next[acc.letter] = acc.alteration;
+        }
+        voice.signature = next;
+        voice.keys.push({ index: at, key: value.trim() });
+      } catch {
+        // An unreadable key field leaves the signature as it was.
+      }
+    } else if (letter === "P") {
+      voice.marks.push({ index: at, text: value.trim() });
+    } else if (letter === "Q") {
+      const tempo = parseTempo(value, unitLength);
+      if (tempo !== undefined) voice.tempos.push({ index: at, tempo });
+    }
+  };
+
+  /** Align a `w:` line's syllables with the notes of the line above: one
+   * syllable per sounded note or chord, `*` to skip a note, `_` to hold. */
+  const lyricLine = (text: string): void => {
+    const sounded = voice.tokens
+      .map((t, index) => ({ t, index }))
+      .slice(voice.lineStart)
+      .filter(({ t, index }) => {
+        if (!t.sounded) return false;
+        // A note tied over from the previous token is not a new syllable.
+        const prev = voice.tokens[index - 1];
+        return !(prev?.tie && prev.sounded);
+      });
+    const syllables = text
+      .replace(/\|/g, " ")
+      .split(/\s+|(?<=-)/)
+      .map((w) => w.replace(/-$/, ""))
+      .filter((w) => w !== "");
+    let k = 0;
+    for (const word of syllables) {
+      const target = sounded[k];
+      if (target === undefined) break;
+      k++;
+      if (word === "*" || word === "_") continue;
+      voice.lyrics.push({ index: target.index, text: word.replace(/~/g, " ") });
+    }
+  };
+
   for (const line of bodyLines) {
+    const lineField = HEADER_PATTERN.exec(line);
+    if (lineField && /^[wW]$/.test(lineField[1] as string)) {
+      if (lineField[1] === "w") lyricLine(lineField[2] as string);
+      continue;
+    }
+    if (lineField && /^[VKPQ]$/.test(lineField[1] as string)) {
+      field(lineField[1] as string, lineField[2] as string);
+      continue;
+    }
+    if (lineField) continue; // other fields in the body: not music
+    voice.lineStart = voice.tokens.length;
     let i = 0;
     while (i < line.length) {
       const c = line[i] as string;
@@ -388,8 +540,29 @@ export function fromABC(abc: string): ParsedABC {
         i++;
         continue;
       }
-      if (c === '"' || c === "!" || c === "{") {
-        // Chord symbols, decorations, grace notes: skip to the closer.
+      if (c === '"') {
+        // A chord symbol, or a text annotation (^ _ < > @ first).
+        const end = line.indexOf('"', i + 1);
+        const text = line.slice(i + 1, end === -1 ? line.length : end);
+        i = end === -1 ? line.length : end + 1;
+        if (!/^[\^_<>@]/.test(text)) {
+          const parsed = tryParseChordSymbol(text);
+          if (parsed !== null) {
+            voice.symbols.push({
+              index: voice.tokens.length,
+              chord: new Chord(
+                Note.of(parsed.root),
+                parsed.intervals,
+                parsed.exact ? parsed.quality : undefined,
+                parsed.bass === undefined ? undefined : Note.of(parsed.bass)
+              ),
+            });
+          }
+        }
+        continue;
+      }
+      if (c === "!" || c === "{") {
+        // Decorations and grace notes: skip to the closer.
         const closer = c === "{" ? "}" : c;
         const end = line.indexOf(closer, i + 1);
         i = end === -1 ? line.length : end + 1;
@@ -398,15 +571,15 @@ export function fromABC(abc: string): ParsedABC {
       if (c === "|" || (c === ":" && /[|:]/.test(line[i + 1] ?? ""))) {
         while (i < line.length && /[|:\]]/.test(line[i] as string)) i++;
         if (/\d/.test(line[i] ?? "")) i++; // a volta number rides the bar
-        measure.clear();
+        voice.measure.clear();
         continue;
       }
       if (c === "-") {
-        const prev = tokens[tokens.length - 1];
+        const prev = voice.tokens[voice.tokens.length - 1];
         if (prev?.sounded) {
           prev.tie = true;
           for (const tone of prev.tones) {
-            tiedAlteration.set(
+            voice.tiedAlteration.set(
               `${tone.note.letter}${tone.note.octave}`,
               tone.note.alteration
             );
@@ -421,7 +594,7 @@ export function fromABC(abc: string): ParsedABC {
           depth++;
           i++;
         }
-        broken = { longFirst: c === ">", depth: Math.min(depth, 3) };
+        voice.broken = { longFirst: c === ">", depth: Math.min(depth, 3) };
         continue;
       }
       if (c === "(") {
@@ -432,7 +605,7 @@ export function fromABC(abc: string): ParsedABC {
             ? Number(spec[2])
             : (TUPLET_Q[p] ?? (compound ? 3 : 2));
           const r = spec[3] ? Number(spec[3]) : p;
-          tuplet = { factor: q / p, left: r };
+          voice.tuplet = { factor: q / p, left: r };
           i += spec[0].length;
         } else {
           i++; // a slur
@@ -447,16 +620,17 @@ export function fromABC(abc: string): ParsedABC {
         const rest = line.slice(i + 1);
         if (rest.startsWith("|")) {
           i += 2;
-          measure.clear();
+          voice.measure.clear();
           continue;
         }
         if (/^\d/.test(rest)) {
           i += 2; // a volta bracket: `[1`, `[2`
           continue;
         }
-        if (/^[A-Za-z]:/.test(rest)) {
-          const end = line.indexOf("]", i); // an inline field: `[K:G]`
-          i = end === -1 ? line.length : end + 1;
+        const inline = /^([A-Za-z]):([^\]]*)\]/.exec(rest);
+        if (inline) {
+          field(inline[1] as string, inline[2] as string);
+          i += inline[0].length + 1;
           continue;
         }
         const end = line.indexOf("]", i);
@@ -520,38 +694,78 @@ export function fromABC(abc: string): ParsedABC {
     }
   }
 
-  // Lay the tokens on the clock and merge ties into single events.
+  // Lay each voice's tokens on the clock and merge ties into single events.
   const beatsPerUnit = unitLength * 4;
-  const events: NoteEvent[] = [];
-  const open = new Map<string, number>(); // pitch name → index in events
-  let at = 0;
-  for (const token of tokens) {
-    for (const tone of token.tones) {
-      const beats = tone.units * beatsPerUnit;
-      const name = tone.note.toString();
-      const tiedIndex = open.get(name);
-      const prev = tiedIndex === undefined ? undefined : events[tiedIndex];
-      if (
-        prev !== undefined &&
-        Math.abs(prev.start + prev.duration - at) < EPS
-      ) {
-        events[tiedIndex as number] = {
-          ...prev,
-          duration: prev.duration + beats,
-        };
-        if (!token.tie) open.delete(name);
-      } else {
-        events.push({ pitch: tone.note, start: at, duration: beats });
-        if (token.tie) open.set(name, events.length - 1);
+  const laidOut = [...voices.values()]
+    .filter((v) => v.tokens.length > 0 || voices.size === 1)
+    .map((v) => {
+      const events: NoteEvent[] = [];
+      const open = new Map<string, number>(); // pitch name → index in events
+      const startOf: number[] = [];
+      let at = 0;
+      for (const token of v.tokens) {
+        startOf.push(at);
+        for (const tone of token.tones) {
+          const beats = tone.units * beatsPerUnit;
+          const name = tone.note.toString();
+          const tiedIndex = open.get(name);
+          const prev = tiedIndex === undefined ? undefined : events[tiedIndex];
+          if (
+            prev !== undefined &&
+            Math.abs(prev.start + prev.duration - at) < EPS
+          ) {
+            events[tiedIndex as number] = {
+              ...prev,
+              duration: prev.duration + beats,
+            };
+            if (!token.tie) open.delete(name);
+          } else {
+            events.push({ pitch: tone.note, start: at, duration: beats });
+            if (token.tie) open.set(name, events.length - 1);
+          }
+        }
+        at += token.units * beatsPerUnit;
       }
-    }
-    at += token.units * beatsPerUnit;
-  }
-
+      startOf.push(at);
+      const timeOf = (index: number): number => startOf[index] ?? at;
+      return {
+        voice: v,
+        events,
+        harmony: v.symbols.map((x) => ({
+          start: timeOf(x.index),
+          chord: x.chord,
+        })),
+        lyrics: v.lyrics.map((x) => ({ start: timeOf(x.index), text: x.text })),
+        marks: v.marks.map((x) => ({ start: timeOf(x.index), text: x.text })),
+        tempos: v.tempos.map((x) => ({
+          start: timeOf(x.index),
+          tempo: x.tempo,
+        })),
+        keys: v.keys.map((x) => ({ start: timeOf(x.index), key: x.key })),
+      };
+    });
+  const firstVoice = laidOut[0];
+  const events = laidOut
+    .flatMap((v) => v.events)
+    .sort((a, b) => a.start - b.start);
   const tempo = parseTempo(headers.Q, unitLength);
   const result: ParsedABC = {
     notes,
     stream: events,
+    voices: laidOut.map((v) => ({
+      id: v.voice.id,
+      ...(v.voice.name !== undefined && { name: v.voice.name }),
+      stream: v.events,
+      harmony: v.harmony,
+      lyrics: v.lyrics,
+    })),
+    harmony: laidOut
+      .flatMap((v) => v.harmony)
+      .sort((a, b) => a.start - b.start),
+    lyrics: firstVoice?.lyrics ?? [],
+    marks: firstVoice?.marks ?? [],
+    tempoChanges: firstVoice?.tempos ?? [],
+    keyChanges: firstVoice?.keys ?? [],
     ...(headers.T === undefined ? {} : { title: headers.T }),
     ...(headers.M === undefined ? {} : { meter: headers.M }),
     ...(keyField === undefined ? {} : { key: keyField }),

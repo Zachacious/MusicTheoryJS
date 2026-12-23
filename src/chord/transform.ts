@@ -7,7 +7,7 @@
 
 import { interval, transpose } from "../interval/interval.js";
 import { mod } from "../math/index.js";
-import { Note, type NoteLike } from "../note/note.js";
+import { Note, type NoteInput, type NoteLike } from "../note/note.js";
 import { detectQuality } from "./analysis.js";
 import { Chord, type ChordLike } from "./chord.js";
 import {
@@ -154,10 +154,7 @@ export function chromaticMediants(input: ChordLike): Chord[] {
  * negativeNote("D4", "A").toString(); // => "B4"
  * ```
  */
-export function negativeNote(
-  input: Note | NoteLike | string,
-  tonic: Note | NoteLike | string
-): Note {
+export function negativeNote(input: NoteInput, tonic: NoteInput): Note {
   const tonicPc = Note.from(tonic).pitchClass;
   const pc = Note.from(input).pitchClass;
   const reflected = mod(2 * tonicPc + 7 - pc, 12);
@@ -196,10 +193,7 @@ function qualityRank(): ReadonlyMap<ChordQuality, number> {
  * negativeChord("Dm7", "C").toString(); // => "Bb6"
  * ```
  */
-export function negativeChord(
-  input: ChordLike,
-  tonic: Note | NoteLike | string
-): Chord {
+export function negativeChord(input: ChordLike, tonic: NoteInput): Chord {
   const c = Chord.from(input);
   const reflected = c.notes.map((n) => negativeNote(n, tonic));
   const pcs = [...new Set(reflected.map((n) => n.pitchClass))];

@@ -7,7 +7,11 @@
  * Roman numerals through a {@link Key}.
  */
 
-import { type Chord, detectChord } from "../chord/index.js";
+import {
+  type Chord,
+  type DetectChordsOptions,
+  detectChord,
+} from "../chord/index.js";
 import { Note } from "../note/note.js";
 import type { NoteEventInput, NoteStreamInput } from "./types.js";
 
@@ -20,13 +24,16 @@ export function notesSoundingAt(stream: NoteStreamInput, time: number): Note[] {
     .map((e) => Note.from(e.pitch));
 }
 
-/** The chord formed by the notes sounding at `time`, or `null` if none matches. */
+/** The chord formed by the notes sounding at `time`, or `null` if none
+ * matches. `options` are those of `detectChords` — pass the `key` when you
+ * know it. */
 export function detectChordAt(
   stream: NoteStreamInput,
-  time: number
+  time: number,
+  options: DetectChordsOptions = {}
 ): Chord | null {
   const notes = notesSoundingAt(stream, time);
-  return notes.length === 0 ? null : detectChord(notes);
+  return notes.length === 0 ? null : detectChord(notes, options);
 }
 
 /** The distinct onset times in the stream, ascending. */
@@ -45,11 +52,13 @@ export interface ChordSpan {
 /**
  * Split the stream at the given ascending `boundaries` and identify the chord
  * in each `[boundaries[i], boundaries[i+1])` span. A note counts toward a span
- * if it overlaps it at all. Pass {@link onsetTimes} for onset-based segmentation.
+ * if it overlaps it at all. Pass {@link onsetTimes} for onset-based segmentation,
+ * and the `key` in `options` when you know it.
  */
 export function segmentChords(
   stream: NoteStreamInput,
-  boundaries: readonly number[]
+  boundaries: readonly number[],
+  options: DetectChordsOptions = {}
 ): ChordSpan[] {
   const spans: ChordSpan[] = [];
   for (let i = 0; i < boundaries.length - 1; i++) {
@@ -61,7 +70,7 @@ export function segmentChords(
     spans.push({
       start,
       end,
-      chord: notes.length === 0 ? null : detectChord(notes),
+      chord: notes.length === 0 ? null : detectChord(notes, options),
     });
   }
   return spans;

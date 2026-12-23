@@ -7,7 +7,7 @@
  *
  * The public API is a set of named exports. For the smallest bundles, import
  * from a subpath (`musictheoryjs/note`, `/interval`, `/scale`, `/chord`,
- * `/sequence`, `/tuning`) so unused areas tree-shake away.
+ * `/sequence`, `/tuning`, `/fretboard`) so unused areas tree-shake away.
  *
  * @example Western
  * ```ts
@@ -41,6 +41,7 @@ export * from "./analysis/index.js";
 export * from "./midi/index.js";
 export * from "./notation/index.js";
 export * from "./audio/index.js";
+export * from "./fretboard/index.js";
 
 /** The library version. */
 export const VERSION = "3.2.3";
