@@ -10,6 +10,12 @@ has no runtime dependencies, ships ESM and CommonJS, and tree-shakes down to
 about 2 KB gzipped if all you import is `Note`. Non-standard tunings, MIDI
 files, and audio analysis are in the same package.
 
+:::tip[Not writing code?]
+To ask an AI assistant music questions that it answers with this library,
+connect the [MCP server](/guides/mcp/) instead. It's hosted and free:
+`https://mcp.musictheoryjs.com/mcp`.
+:::
+
 ## Install
 
 ```bash

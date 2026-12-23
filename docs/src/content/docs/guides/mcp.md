@@ -199,10 +199,11 @@ base64 and notation as text. The local server can also open files by path.
 ## Limits
 
 - The hosted server runs on Cloudflare's free plan, so each request gets a
-  small CPU budget. For long MIDI or notation files, it finds the key from
-  the whole piece but builds the chord timeline from the opening section.
-  The result says how far the analysis went (`harmonyAnalyzedToBeat`). The
-  local server analyzes everything.
+  small CPU budget. For long MIDI or notation files, it reads the key from
+  the chords of the opening section and builds the chord timeline from
+  there. The result says how far the analysis went (`harmonyAnalyzedToBeat`).
+  The pitch-count key candidates still cover the whole piece. The local
+  server analyzes everything.
 - Input sizes are capped: 512 notes, 128 chords, and 256 bars per request.
 - Audio analysis needs seconds of CPU, so it's only on the local server.
 

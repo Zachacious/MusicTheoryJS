@@ -81,6 +81,7 @@ export default defineConfig({
           navLinks: [
             { label: "Docs", link: "/guides/getting-started/" },
             { label: "API", link: "/api/", attrs: { target: "_blank" } },
+            { label: "MCP", link: "/guides/mcp/" },
             {
               label: "npm",
               link: "https://www.npmjs.com/package/musictheoryjs",

@@ -73,8 +73,13 @@ tunings most software cannot represent.
 - **Documentation you can trust.** Every snippet in this README, every
   `@example` in the source, and every runnable block in the guides executes
   in CI. A wrong `// =>` comment fails the build.
-- **Ready for AI assistants.** An [Agent Skill](#ai-assistants) ships in the
-  package so coding agents write real v3 code instead of guessing, and the
+- **An MCP server for chat assistants.** Connect Claude, Cursor, VS Code, or
+  any MCP client to `https://mcp.musictheoryjs.com/mcp` and it answers music
+  questions with the library: chord names, harmony analysis, guitar shapes,
+  MIDI backing tracks, sheet music. Hosted and free, with no account.
+  [MCP server](#mcp-server).
+- **Ready for AI coding assistants.** An [Agent Skill](#agent-skill) ships
+  in the package so coding agents write real v3 code instead of guessing, and the
   docs are published as [llms.txt](https://musictheoryjs.com/llms.txt). The
   skill's snippets run in CI with everything else.
 
@@ -104,8 +109,36 @@ examples that play through your speakers.
 
 ## AI assistants
 
-v3 is newer than most models' training data, so an assistant asked cold will
-reach for the old v2 API. The package ships an
+### MCP server
+
+The [MusicTheoryJS MCP server](https://musictheoryjs.com/guides/mcp/) gives
+chat assistants the library as tools: Claude, Claude Desktop, Cursor,
+VS Code, and any other MCP client. Ask what chord E G C is, why a
+progression works, how to play Bm7b5 on guitar, or for a bossa backing
+track in F. The answer comes from tested code instead of the model's guess.
+
+It's hosted and free, with no install or account. Add
+`https://mcp.musictheoryjs.com/mcp` as a connector, or in Claude Code:
+
+```bash
+claude mcp add --transport http musictheory https://mcp.musictheoryjs.com/mcp
+```
+
+Run it on your own machine instead to analyze WAV recordings and read and
+write MIDI, MusicXML, and audio files by path:
+
+```bash
+claude mcp add musictheory -- npx -y musictheoryjs-mcp
+```
+
+Setup for every client, the full tool list, and privacy notes are in the
+[MCP guide](https://musictheoryjs.com/guides/mcp/). The server is open source
+at [Zachacious/musictheory-mcp](https://github.com/Zachacious/musictheory-mcp).
+
+### Agent Skill
+
+v3 is newer than most models' training data, so a coding assistant asked
+cold will reach for the old v2 API. The package ships an
 [Agent Skill](skills/musictheoryjs/SKILL.md) that fixes this: a distilled
 reference the agent loads whenever it writes MusicTheoryJS code. In a Claude
 Code project, install it with:
@@ -126,18 +159,6 @@ and [llms-full.txt](https://musictheoryjs.com/llms-full.txt), and every code
 snippet in the skill executes in CI alongside the README and guides — what it
 teaches is what the library does. Details in the
 [AI assistants guide](https://musictheoryjs.com/guides/ai/).
-
-### MCP server
-
-For chat assistants rather than code, the
-[MusicTheoryJS MCP server](https://musictheoryjs.com/guides/mcp/) gives Claude,
-Cursor, VS Code, and other MCP clients the library as tools: chord spelling,
-harmony analysis, guitar shapes and tab, MIDI backing tracks, and sheet music.
-It's hosted, with no install or account:
-
-```bash
-claude mcp add --transport http musictheory https://mcp.musictheoryjs.com/mcp
-```
 
 ---
 

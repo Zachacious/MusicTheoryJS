@@ -385,6 +385,61 @@ const moduleGroups = [
     </section>
   )}
 
+  <!-- MCP server: the library as tools for AI assistants -->
+  <section id="mcp" class="border-y border-slate-200/70 bg-slate-50/60 scroll-mt-20 dark:border-white/10 dark:bg-white/[0.02]">
+    <div class="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 lg:grid-cols-[1.1fr_1fr]">
+      <div class="min-w-0">
+        <span class="text-xs font-semibold tracking-widest text-violet-600 uppercase dark:text-violet-400">MCP server</span>
+        <h2 class="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+          Music theory in your AI assistant
+        </h2>
+        <p class="mt-4 text-lg leading-relaxed text-slate-600 dark:text-slate-300">
+          The MusicTheoryJS MCP server gives Claude, Cursor, VS Code, and any other MCP client the library as tools. Chord spellings, Roman numerals, guitar shapes, tab, MIDI backing tracks, and sheet music in the answer come from tested code instead of a model's guess.
+        </p>
+        <p class="mt-3 text-slate-600 dark:text-slate-400">
+          It's hosted and free, with nothing to install and no account. Add this address as a connector:
+        </p>
+        <div class="mt-5 overflow-x-auto rounded-lg border border-slate-200 bg-white px-4 py-3 font-mono text-sm whitespace-nowrap text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+          https://mcp.musictheoryjs.com/mcp
+        </div>
+        <p class="mt-4 text-sm text-slate-500 dark:text-slate-400">In Claude Code:</p>
+        <div class="mt-2 overflow-x-auto rounded-lg bg-[#011627] px-4 py-3 font-mono text-[0.8125rem] whitespace-nowrap text-slate-200">
+          <span class="text-violet-400">$</span> claude mcp add --transport http musictheory https://mcp.musictheoryjs.com/mcp
+        </div>
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <a
+            href={mcp}
+            class="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-500"
+            >Set it up in your assistant</a
+          >
+          <a
+            href={`${mcp}#hosted-or-local`}
+            class="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5"
+            >Run it locally, with audio</a
+          >
+        </div>
+      </div>
+
+      <!-- A sample exchange. Every answer is what the hosted server returns. -->
+      <div class="min-w-0 space-y-4">
+        <div class="ml-auto max-w-md rounded-2xl rounded-tr-sm bg-violet-600 px-4 py-3 text-sm text-white shadow-sm">
+          What chord is E G C, and how do I play it on guitar?
+        </div>
+        <div class="max-w-md rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
+          <div class="mb-2 font-mono text-[0.6875rem] tracking-wide text-violet-600 uppercase dark:text-violet-400">identify_chord · chord_shapes</div>
+          It's <strong>C/E</strong>, C major over E: a first-inversion C. On guitar, play <code class="font-mono">032010</code>, the open C shape with the low E string ringing as well.
+        </div>
+        <div class="ml-auto max-w-md rounded-2xl rounded-tr-sm bg-violet-600 px-4 py-3 text-sm text-white shadow-sm">
+          Why does the Fm6 work in Cmaj7 | A7 | Dm7 | G7 | Fm6 | Cmaj7?
+        </div>
+        <div class="max-w-md rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
+          <div class="mb-2 font-mono text-[0.6875rem] tracking-wide text-violet-600 uppercase dark:text-violet-400">analyze_progression</div>
+          In C major it's <code class="font-mono">ivm6</code>, borrowed from C minor. The A7 is <code class="font-mono">V7/ii</code>, a secondary dominant leading to Dm7, and the G7 resolves home to Cmaj7.
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Module map -->
   <section class="mx-auto max-w-6xl px-5 py-16">
     <div class="max-w-2xl">

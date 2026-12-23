@@ -18,6 +18,7 @@ const docs = `${base}guides/getting-started/`;
 const api = `${base}api/`;
 const github = "https://github.com/Zachacious/MusicTheoryJS";
 const npm = "https://www.npmjs.com/package/musictheoryjs";
+const mcp = `${base}guides/mcp/`;
 
 // Structured data for search engines: this page describes an open-source
 // JS/TS library, so SoftwareSourceCode is the matching schema.org type.
@@ -94,8 +95,9 @@ const jsonLd = {
         </a>
         <nav class="flex items-center gap-1 text-sm">
           <a href={docs} class="rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white">Docs</a>
-          <a href={api} class="rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white">API</a>
-          <a href={npm} class="rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white">npm</a>
+          <a href={api} class="hidden rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-block dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white">API</a>
+          <a href={mcp} class="rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white">MCP</a>
+          <a href={npm} class="hidden rounded-lg px-3 py-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:inline-block dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white">npm</a>
           <a
             href={github}
             class="ml-1 rounded-lg border border-slate-200 px-3 py-2 font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
@@ -120,6 +122,7 @@ const jsonLd = {
         <div class="flex items-center gap-4">
           <a href={docs} class="hover:text-slate-800 dark:hover:text-white">Docs</a>
           <a href={api} class="hover:text-slate-800 dark:hover:text-white">API</a>
+          <a href={mcp} class="hover:text-slate-800 dark:hover:text-white">MCP server</a>
           <a href={github} class="hover:text-slate-800 dark:hover:text-white">GitHub</a>
           <a href={npm} class="hover:text-slate-800 dark:hover:text-white">npm</a>
         </div>

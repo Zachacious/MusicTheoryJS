@@ -525,6 +525,15 @@ scales; `registerTuning` for tunings.
    grids (kept as unrounded floats so triplet grids don't drift), and bar
    positions in irregular meters all have functions with tested edge cases.
 
+## Answering music questions without writing code
+
+This skill is for writing code with the package. To answer a music question
+directly (what chord is this, how do I play it, analyze this chart), an
+assistant can call the hosted MCP server at
+`https://mcp.musictheoryjs.com/mcp` (setup:
+https://musictheoryjs.com/guides/mcp/), which runs the same library as
+tools.
+
 ## When something is missing
 
 The full API reference is at https://musictheoryjs.com/api/ and every guide
