@@ -209,7 +209,7 @@
     "changeset": "changeset",
     "release:cut": "bun run scripts/release.ts",
     "version": "changeset version && bun run scripts/sync-version.ts && bun run scripts/sync-readme.ts && biome check --write .",
-    "release": "bun run build && changeset publish",
+    "release": "bun run build && bun run scripts/publish.ts",
     "prepublishOnly": "bun run lint && bun run typecheck && bun test && bun run build && node scripts/e2e.mjs && node scripts/e2e.cjs && node scripts/e2e-types.mjs"
   },
   "devDependencies": {

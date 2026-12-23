@@ -36,6 +36,16 @@ without touching anything. For a docs-only fix that has to hit npm immediately,
 `changeset publish`, tag push — but needs `npm login` first and skips the
 provenance you get from CI. Prefer the CI path unless you need it live now.
 
+## A failed Release run after a release
+
+If you push to `master` within a few minutes of merging the Version Packages
+PR, a second Release run can start while npm is still staging the version
+the first run published (trusted publishing stages a version for a few
+minutes before listing it). Older runs then failed with "Cannot publish over
+previously staged version". `scripts/publish.ts` now treats that refusal, for
+the version in `package.json` only, as success, so the run passes and
+nothing is published twice. Any other publish failure still fails the run.
+
 ## Where the release notes go
 
 A changeset's text is the release note. `bun run version` writes it into
