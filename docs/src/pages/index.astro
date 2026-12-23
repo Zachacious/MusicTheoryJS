@@ -397,7 +397,7 @@ const moduleGroups = [
           The MusicTheoryJS MCP server gives Claude, Cursor, VS Code, and any other MCP client the library as tools. Chord spellings, Roman numerals, guitar shapes, tab, MIDI backing tracks, and sheet music in the answer come from tested code instead of a model's guess.
         </p>
         <p class="mt-3 text-slate-600 dark:text-slate-400">
-          It's hosted and free, with nothing to install and no account. Add this address as a connector:
+          It's hosted and free, with nothing to install and no account. In Claude, add it from the connector directory in one click. In any other MCP client, add this address:
         </p>
         <div class="mt-5 overflow-x-auto rounded-lg border border-slate-200 bg-white px-4 py-3 font-mono text-sm whitespace-nowrap text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
           https://mcp.musictheoryjs.com/mcp
@@ -408,9 +408,14 @@ const moduleGroups = [
         </div>
         <div class="mt-8 flex flex-wrap items-center gap-3">
           <a
-            href={mcp}
+            href="https://claude.ai/plugins/id/plugin_016chf1UEty2RfEyFDcjR25C"
             class="rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-500"
-            >Set it up in your assistant</a
+            >Add it to Claude</a
+          >
+          <a
+            href={mcp}
+            class="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5"
+            >Other assistants</a
           >
           <a
             href={`${mcp}#hosted-or-local`}

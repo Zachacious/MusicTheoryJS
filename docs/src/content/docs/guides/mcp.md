@@ -33,6 +33,34 @@ open your MIDI or WAV files, or save what it makes straight to disk.
 
 ## Connect
 
+### Claude.ai, Claude Desktop, and the Claude apps
+
+MusicTheoryJS is in Claude's connector directory. Open the
+[MusicTheoryJS listing](https://claude.ai/plugins/id/plugin_016chf1UEty2RfEyFDcjR25C)
+and click **Connect**, or search for **MusicTheoryJS** in Claude's
+connectors. There's no sign-in. Then, in a chat, make sure the connector is
+switched on in the tools menu and ask something like "What chord is E G C?"
+
+To add it by hand instead, open **Customize → Connectors**, click **+ Add**,
+then **Add custom connector**, and paste `https://mcp.musictheoryjs.com/mcp`.
+
+To use the local server in Claude Desktop, add it to
+`claude_desktop_config.json` (on Windows,
+`%APPDATA%\Claude\claude_desktop_config.json`). It needs Node.js installed
+where Desktop runs; on Windows, a Node.js installed only inside WSL won't be
+found.
+
+```json
+{
+  "mcpServers": {
+    "musictheory": { "command": "npx", "args": ["-y", "musictheoryjs-mcp"] }
+  }
+}
+```
+
+Servers added in Claude Code, including Claude Code inside WSL, don't carry
+over to Claude Desktop. Each app keeps its own list.
+
 ### Claude Code
 
 ```bash
@@ -43,23 +71,6 @@ Or the local server:
 
 ```bash
 claude mcp add musictheory -- npx -y musictheoryjs-mcp
-```
-
-### Claude.ai and Claude Desktop
-
-Open **Customize → Connectors**, click **+ Add**, then **Add custom
-connector**. Paste `https://mcp.musictheoryjs.com/mcp` as the URL. No sign-in
-is needed.
-
-To use the local server in Claude Desktop instead, add it to
-`claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "musictheory": { "command": "npx", "args": ["-y", "musictheoryjs-mcp"] }
-  }
-}
 ```
 
 ### VS Code

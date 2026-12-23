@@ -12,8 +12,9 @@ files, and audio analysis are in the same package.
 
 :::tip[Not writing code?]
 To ask an AI assistant music questions that it answers with this library,
-connect the [MCP server](/guides/mcp/) instead. It's hosted and free:
-`https://mcp.musictheoryjs.com/mcp`.
+connect the [MCP server](/guides/mcp/) instead. It's hosted and free, and in
+Claude you can add it from the
+[connector directory](https://claude.ai/plugins/id/plugin_016chf1UEty2RfEyFDcjR25C).
 :::
 
 ## Install

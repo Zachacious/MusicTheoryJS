@@ -74,7 +74,8 @@ tunings most software cannot represent.
   `@example` in the source, and every runnable block in the guides executes
   in CI. A wrong `// =>` comment fails the build.
 - **An MCP server for chat assistants.** Connect Claude, Cursor, VS Code, or
-  any MCP client to `https://mcp.musictheoryjs.com/mcp` and it answers music
+  any MCP client to `https://mcp.musictheoryjs.com/mcp` (it's in Claude's
+  connector directory) and it answers music
   questions with the library: chord names, harmony analysis, guitar shapes,
   MIDI backing tracks, sheet music. Hosted and free, with no account.
   [MCP server](#mcp-server).
@@ -117,7 +118,9 @@ VS Code, and any other MCP client. Ask what chord E G C is, why a
 progression works, how to play Bm7b5 on guitar, or for a bossa backing
 track in F. The answer comes from tested code instead of the model's guess.
 
-It's hosted and free, with no install or account. Add
+It's hosted and free, with no install or account. In claude.ai or Claude
+Desktop, open the [MusicTheoryJS listing](https://claude.ai/plugins/id/plugin_016chf1UEty2RfEyFDcjR25C) in Claude's
+connector directory and click **Connect**. In other clients, add
 `https://mcp.musictheoryjs.com/mcp` as a connector, or in Claude Code:
 
 ```bash

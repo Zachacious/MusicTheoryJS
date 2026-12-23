@@ -530,7 +530,8 @@ scales; `registerTuning` for tunings.
 This skill is for writing code with the package. To answer a music question
 directly (what chord is this, how do I play it, analyze this chart), an
 assistant can call the hosted MCP server at
-`https://mcp.musictheoryjs.com/mcp` (setup:
+`https://mcp.musictheoryjs.com/mcp` (in Claude, add it from the connector
+directory: https://claude.ai/plugins/id/plugin_016chf1UEty2RfEyFDcjR25C; other clients:
 https://musictheoryjs.com/guides/mcp/), which runs the same library as
 tools.
 
