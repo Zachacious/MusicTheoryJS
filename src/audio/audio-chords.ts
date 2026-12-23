@@ -14,12 +14,15 @@ import {
   beatChroma,
 } from "./beat-chroma.js";
 import { trackBeats } from "./beat.js";
+import { soundRange } from "./internal.js";
 import { stft } from "./stft.js";
 
 /** Options for {@link detectAudioChords}. */
 export interface AudioChordOptions extends BeatChromaOptions {
-  /** Beat times in seconds to segment on. Default: tracked with
-   * `trackBeats`. */
+  /** Beat times in seconds to segment on, used as given: only the spans
+   * between them are labelled. Default: tracked with `trackBeats`, plus the
+   * part-beats before the first beat and after the last, so the timeline
+   * covers the recording from its first sound to its last. */
   readonly beats?: readonly number[];
   /** Qualities to consider. Default: major, minor, 7, m7, maj7, m7b5, dim,
    * aug, sus2, sus4 — the vocabulary chroma can tell apart reliably. */
@@ -39,7 +42,8 @@ export interface AudioChordSegment {
   /** Start and end in seconds. */
   readonly start: number;
   readonly end: number;
-  /** Index of the first beat and one past the last. */
+  /** Index of the first beat and one past the last, into `options.beats`
+   * or the tracked grid. */
   readonly startBeat: number;
   readonly endBeat: number;
   /** The chord, or `null` for no chord (silence, drums only, noise). */
@@ -99,7 +103,7 @@ export function detectAudioChords(
   sampleRate: number,
   options: AudioChordOptions = {}
 ): AudioChordSegment[] {
-  const beats = options.beats ?? trackBeats(samples, sampleRate).beats;
+  const beats = options.beats ?? trackedGrid(samples, sampleRate);
   const spans = beatChroma(samples, sampleRate, beats, options);
   if (spans.length === 0) return [];
   const qualities = options.qualities ?? DEFAULT_QUALITIES;
@@ -326,4 +330,27 @@ function withBassFrom(
   if ((sum[best] as number) < 1.25 * (sum[root] as number)) return chord;
   const tone = chord.notes.find((n) => n.pitchClass === best);
   return tone === undefined ? chord : chord.withBass(tone);
+}
+
+/**
+ * The tracked beat grid for chord detection: `trackBeats` already covers
+ * the sound in whole beats; the part-beat left at either end (more than a
+ * quarter beat) becomes one more span, so the first and last chords of a
+ * recording are labelled even when they start or ring off-grid.
+ */
+function trackedGrid(
+  samples: Float32Array | Float64Array,
+  sampleRate: number
+): readonly number[] {
+  const beats = trackBeats(samples, sampleRate).beats;
+  const sound = soundRange(samples, sampleRate);
+  if (!sound || beats.length < 2) return beats;
+  const period =
+    ((beats[beats.length - 1] as number) - (beats[0] as number)) /
+    (beats.length - 1);
+  const grid = [...beats];
+  if ((grid[0] as number) - sound.start > period / 4) grid.unshift(sound.start);
+  if (sound.end - (grid[grid.length - 1] as number) > period / 4)
+    grid.push(sound.end);
+  return grid;
 }

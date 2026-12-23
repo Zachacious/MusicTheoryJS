@@ -185,8 +185,9 @@ spread(c).map(String);       // widened across octaves
 Connect chords the way arrangers do. `voiceChord` builds an initial voicing
 (root in the bass, tones covered by priority root > third > seventh > fifth);
 `nextVoicing` moves to the next chord with minimal total motion — keeping
-voice order, staying in range, and refusing parallel fifths and octaves
-unless you ask for them. `voiceProgression` does a whole progression in one
+voice order, staying in range, never putting two voices on one pitch when
+any other voicing fits, and refusing parallel fifths and octaves unless you
+ask for them. `voiceProgression` does a whole progression in one
 call:
 
 ```ts
@@ -196,7 +197,7 @@ voiceChord("Cmaj7").map(String);      // ["C3","E3","B3","G4"]
 
 const voicings = voiceProgression(["C", "F", "G7", "C"]);
 voicings.map((v) => v.map(String).join(" "));
-// ["C3 E3 G3 E4", "F3 F3 A3 C4", "G2 F3 G3 B3", "C3 E3 G3 C4"]
+// ["C3 E3 G3 E4", "F2 F3 A3 C4", "G2 F3 G3 B3", "C3 E3 G3 C4"]
 
 findParallels(voicings[2], voicings[3]);    // [] — never emitted by default
 voiceLeadingCost(voicings[0], voicings[1]); // total motion in semitones

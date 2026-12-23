@@ -49,10 +49,36 @@ detectKey(weights)[0].key.toString();
 ```
 
 ::: tip
-Key detection works on pitch-class *distribution*, not cadential order, so short
-or ambiguous passages can favour the dominant. Weighting by duration and
-emphasising the tonic improves results.
+`detectKey` works on pitch-class *distribution*, not cadential order, so short
+or ambiguous passages can favour the dominant. For chords, use
+`detectProgressionKey` below.
 :::
+
+### The key of a chord progression
+
+Note counts misread many progressions: I–vi–ii–V in C reads as G, and a
+secondary dominant adds an accidental that pulls the estimate away.
+`detectProgressionKey` reads the key the way a musician does, from what the
+chords do in each candidate key. Diatonic chords count fully. Secondary
+dominants, borrowed chords and other chromatic colors count partly. A V–I
+cadence onto the tonic, and starting or ending on the tonic chord, add
+weight.
+
+```ts
+import { detectProgressionKey } from "musictheoryjs";
+
+detectProgressionKey(["Cmaj7", "A7", "Dm7", "G7"])[0].key.toString(); // "C major"
+detectProgressionKey(["C", "Am", "Dm", "G"])[0].key.toString();       // "C major"
+detectProgressionKey(["Am", "Dm", "E7", "Am"])[0].key.toString();     // "A minor"
+
+// Weight chords by how long they last; null or "N.C." is a no-chord slot.
+detectProgressionKey([{ chord: "G", duration: 8 }, { chord: "D", duration: 1 }, null]);
+```
+
+It returns all 24 keys ranked, with scores from 0 to 1, like `detectKey`.
+The test suite checks it on 144 progressions (12 shapes in every key), and
+it names all of them. A pitch profile of the same music, weighted the way it
+sounds, misses about one in six.
 
 ## Chords over time
 
@@ -72,6 +98,8 @@ segmentChords(stream, boundaries);
 
 `analyzeHarmony` ties it together: detect the key (unless you provide one),
 segment into chords, label each with a Roman numeral, and locate cadences.
+Without a key, it reads one from the chords when the music has them
+(`detectProgressionKey`), and from the notes when it is a single line.
 
 ```ts
 import { analyzeHarmony } from "musictheoryjs";

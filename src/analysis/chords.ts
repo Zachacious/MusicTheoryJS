@@ -61,12 +61,52 @@ export function segmentChords(
   options: DetectChordsOptions = {}
 ): ChordSpan[] {
   const spans: ChordSpan[] = [];
+  const ascending = boundaries.every(
+    (b, i) => i === 0 || b >= (boundaries[i - 1] as number)
+  );
+  if (!ascending) {
+    for (let i = 0; i < boundaries.length - 1; i++) {
+      const start = boundaries[i] as number;
+      const end = boundaries[i + 1] as number;
+      const notes = stream
+        .filter((e) => e.start < end && END(e) > start)
+        .map((e) => Note.from(e.pitch));
+      spans.push({
+        start,
+        end,
+        chord: notes.length === 0 ? null : detectChord(notes, options),
+      });
+    }
+    return spans;
+  }
+  // One sweep over the events sorted by start, instead of filtering the
+  // whole stream for every span (quadratic on long pieces). Each span still
+  // lists its notes in stream order.
+  const order = stream
+    .map((_, i) => i)
+    .sort(
+      (a, b) =>
+        (stream[a] as NoteEventInput).start -
+        (stream[b] as NoteEventInput).start
+    );
+  const pitches = stream.map((e) => Note.from(e.pitch));
+  let next = 0;
+  let active: number[] = [];
   for (let i = 0; i < boundaries.length - 1; i++) {
     const start = boundaries[i] as number;
     const end = boundaries[i + 1] as number;
-    const notes = stream
-      .filter((e) => e.start < end && END(e) > start)
-      .map((e) => Note.from(e.pitch));
+    while (
+      next < order.length &&
+      (stream[order[next] as number] as NoteEventInput).start < end
+    ) {
+      active.push(order[next] as number);
+      next++;
+    }
+    active = active.filter((j) => END(stream[j] as NoteEventInput) > start);
+    const notes = active
+      .filter((j) => (stream[j] as NoteEventInput).start < end)
+      .sort((a, b) => a - b)
+      .map((j) => pitches[j] as Note);
     spans.push({
       start,
       end,

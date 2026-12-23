@@ -155,9 +155,11 @@ detectTempo(samples, sampleRate).candidates; // with half- and double-time readi
 quantizeToBeats(transcribeMelody(samples, sampleRate), track.beats, { subdivisions: 4 });
 ```
 
-Fast tempi can come back at half time (the double-time reading is in
-`candidates`), and 6/8 below about 85 dotted-quarter beats per minute reads
-as 3/4.
+The beats cover the whole stretch that has sound, from the first attack to
+where the last note dies away. A chord that rings for a bar without a new
+attack still has its beats, placed at the tracked tempo. Fast tempi can come
+back at half time (the double-time reading is in `candidates`), and 6/8
+below about 85 dotted-quarter beats per minute reads as 3/4.
 
 ## Drums apart from pitched sound
 
@@ -185,9 +187,12 @@ detectAudioChords(samples, sampleRate, { harmonic: true }).map((s) => [s.start, 
 // for example [[0, "G"], [2.01, "D/F#"], [4.02, "Em"], [6.02, "C"], …]
 ```
 
-Options: your own `beats`, the `qualities` to choose from (by default the
-vocabulary chroma can tell apart: triads, sevenths, sus), `changePenalty`
-(higher gives fewer, longer chords), and `noChordScore`. Silence and drums
+The timeline runs from the first sound to the last, including a chord that
+starts before the first beat or rings after the last one. Options: your own
+`beats` (used exactly as given, so only the spans between them are
+labelled), the `qualities` to choose from (by default the vocabulary chroma
+can tell apart: triads, sevenths, sus), `changePenalty` (higher gives
+fewer, longer chords), and `noChordScore`. Silence and drums
 come back as `"N.C."`. The same scorer works on any twelve pitch-class
 weights through `detectChordsFromWeights`.
 
@@ -200,6 +205,13 @@ detectAudioKey(samples, sampleRate)[0].key.toString();  // for example "G major"
 detectAudioModulations(samples, sampleRate);            // key segments in seconds
 analyzeStructure(samples, sampleRate).sections.map((s) => s.label); // for example ["A", "B", "A", "C"]
 ```
+
+`detectAudioKey` combines two readings. One is the chroma profile: how much
+of each pitch class sounds. The other is the chord timeline put through
+`detectProgressionKey`, which reads the key from what the chords do. The
+chords count three times as much, because note counts alone misread many
+progressions. Pass `harmony: false` for the profile only; it is faster, and
+the right choice for a single melodic line.
 
 Structure comes from a self-similarity matrix of beat chroma and a novelty
 curve (Foote 2000); repeated sections share a label. It assumes the harmony
@@ -252,6 +264,23 @@ writeWav([samples], 44100); // a playable .wav
 ```
 
 Pass a `tuning` to render microtonal streams at their tuned frequencies.
+
+## How accurate is it?
+
+Audio analysis is statistical, so the test suite measures it rather than
+checking examples. It renders I–vi–ii–V and i–iv–V–i in all 24 keys with the
+built-in synth and a bass line, and requires at least:
+
+| | Measured | CI floor |
+|---|---|---|
+| Chords (root and major/minor) | 93.8% | 90% |
+| Key, chords and profile combined | 83.3% | 80% |
+| Key, profile only (`harmony: false`) | 54.2% | — |
+
+These are clean synthetic recordings. Real recordings with drums, vocals and
+reverb score lower; `harmonic: true` helps by separating out the drums
+first. The floors stop a change that makes the analysis worse from passing
+CI.
 
 ## From audio to the rest of the library
 

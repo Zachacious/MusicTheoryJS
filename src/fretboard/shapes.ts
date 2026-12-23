@@ -381,53 +381,64 @@ export function chordShapes(
   // Shapes thinner than this many strings score worse.
   const fullness = Math.min(4, n - 1, requiredAll.size + 1);
   const seen = new Set<string>();
-  const shapes: ChordShape[] = [];
+  const candidates: {
+    frets: (number | null)[];
+    fingering: NonNullable<ReturnType<typeof fingerShape>>;
+    key: string;
+    lowMidi: number;
+    lowPc: number;
+    score: number;
+  }[] = [];
 
   const standardTuning = isStandardGuitar(inst);
-  const consider = (frets: (number | null)[]): void => {
-    const key = frets.join(",");
-    if (seen.has(key)) return;
-    const sounding = frets.filter((f) => f !== null).length;
-    if (sounding < minSounding) return;
-    const present = new Set<number>();
-    frets.forEach((f, s) => {
-      if (f !== null) present.add(pcOf(midiAt(inst, s, f)));
-    });
-    let omitted = false;
-    for (const pc of requiredAll) {
-      if (present.has(pc)) continue;
-      if (canOmitFifth && pc === fifthPc && pc !== bassPc) {
-        omitted = true;
-        continue;
+  // MIDI note of every string at every fret, computed once per call.
+  const midiTable: number[][] = inst.strings.map((_, s) =>
+    Array.from({ length: maxFret + 1 }, (_, f) => midiAt(inst, s, f))
+  );
+  let requiredMask = 0;
+  for (const pc of requiredAll) requiredMask |= 1 << pc;
+  // Pitch classes as bits, so a partial shape's coverage is one integer.
+  // `must` is every tone a shape has to sound (the fifth may be left out).
+  let must = 0;
+  for (const pc of requiredAll) {
+    if (!(canOmitFifth && pc === fifthPc && pc !== bassPc)) must |= 1 << pc;
+  }
+
+  /** A complete string assignment; `mask` holds the pitch classes it sounds. */
+  const consider = (frets: (number | null)[], mask: number): void => {
+    if ((mask & must) !== must) return;
+    let sounding = 0;
+    let low = -1;
+    let lowMidi = Number.POSITIVE_INFINITY;
+    for (let s = 0; s < n; s++) {
+      const f = frets[s];
+      if (f === null || f === undefined) continue;
+      sounding++;
+      const m = (midiTable[s] as number[])[f] as number;
+      if (m < lowMidi) {
+        lowMidi = m;
+        low = s;
       }
-      return;
     }
-    const low = lowestPitchString(inst, frets);
-    const lowPc = pcOf(midiAt(inst, low, frets[low] as number));
+    if (sounding < minSounding) return;
+    const omitted = (mask & requiredMask) !== requiredMask;
+    const lowPc = pcOf(lowMidi);
     if (bassPc !== undefined) {
       if (lowPc !== bassPc) return;
     } else if (!inversions && lowPc !== rootPc) return;
+    const key = frets.join(",");
+    if (seen.has(key)) return;
     const fingering = fingerShape(frets, maxFingers);
     if (fingering === null) return;
     seen.add(key);
-    const fretted = frets.filter((f): f is number => f !== null && f > 0);
-    const hi = fretted.length > 0 ? Math.max(...fretted) : 0;
-    const lo = fretted.length > 0 ? Math.min(...fretted) : 1;
-    const notes: Note[] = [];
-    frets.forEach((f, s) => {
-      if (f === null) return;
-      const m = midiAt(inst, s, f);
-      notes.push(spellAs(m, allowed.get(pcOf(m)) as Note));
-    });
-    const bassMidi = midiAt(inst, low, frets[low] as number);
-    shapes.push({
+    // Score now; build the full shape (spelled notes) only for the shapes
+    // returned, after sorting, since most callers keep the first few.
+    candidates.push({
       frets: [...frets],
-      fingers: fingering.fingers,
-      baseFret: hi <= maxSpan ? 1 : lo,
-      barres: fingering.barres,
-      notes,
-      bass: spellAs(bassMidi, allowed.get(lowPc) as Note),
-      fingerCount: fingering.count,
+      fingering,
+      key,
+      lowMidi,
+      lowPc,
       score:
         Math.round(
           (scoreShape(
@@ -446,39 +457,91 @@ export function chordShapes(
     });
   };
 
+  const build = (c: (typeof candidates)[number]): ChordShape => {
+    const fretted = c.frets.filter((f): f is number => f !== null && f > 0);
+    const hi = fretted.length > 0 ? Math.max(...fretted) : 0;
+    const lo = fretted.length > 0 ? Math.min(...fretted) : 1;
+    const notes: Note[] = [];
+    c.frets.forEach((f, s) => {
+      if (f === null) return;
+      const m = (midiTable[s] as number[])[f] as number;
+      notes.push(spellAs(m, allowed.get(pcOf(m)) as Note));
+    });
+    return {
+      frets: c.frets,
+      fingers: c.fingering.fingers,
+      baseFret: hi <= maxSpan ? 1 : lo,
+      barres: c.fingering.barres,
+      notes,
+      bass: spellAs(c.lowMidi, allowed.get(c.lowPc) as Note),
+      fingerCount: c.fingering.count,
+      score: c.score,
+    };
+  };
+
+  const bit = (pc: number) => 1 << pc;
+
   // Slide a window of maxSpan frets up the neck; each string may be muted,
   // open (if it sounds a chord tone) or fretted inside the window.
   for (let w = 1; w <= Math.max(1, maxFret - maxSpan + 1); w++) {
     const choices: (number | null)[][] = [];
+    const masks: number[][] = [];
     for (let s = 0; s < n; s++) {
       const opts: (number | null)[] = [null];
-      if (allowed.has(pcOf(midiAt(inst, s, 0)))) opts.push(0);
+      const optMasks: number[] = [0];
+      const open = pcOf((midiTable[s] as number[])[0] as number);
+      if (allowed.has(open)) {
+        opts.push(0);
+        optMasks.push(bit(open));
+      }
       const first = firstFret(inst, s);
       for (let f = Math.max(w, first); f < w + maxSpan && f <= maxFret; f++) {
-        if (allowed.has(pcOf(midiAt(inst, s, f)))) opts.push(f);
+        const pc = pcOf((midiTable[s] as number[])[f] as number);
+        if (allowed.has(pc)) {
+          opts.push(f);
+          optMasks.push(bit(pc));
+        }
       }
       choices.push(opts);
+      masks.push(optMasks);
+    }
+    // What strings s… could still add, to cut branches that cannot finish.
+    const reach = new Array<number>(n + 1).fill(0);
+    for (let s = n - 1; s >= 0; s--) {
+      reach[s] =
+        (reach[s + 1] as number) |
+        (masks[s] as number[]).reduce((a, b) => a | b, 0);
     }
     const current: (number | null)[] = new Array(n).fill(null);
-    const walk = (s: number): void => {
+    const walk = (s: number, mask: number, sounding: number): void => {
+      if (((mask | (reach[s] as number)) & must) !== must) return;
+      if (sounding + (n - s) < minSounding) return;
       if (s === n) {
-        consider(current);
+        consider(current, mask);
         return;
       }
-      for (const f of choices[s] as (number | null)[]) {
+      const opts = choices[s] as (number | null)[];
+      const optMasks = masks[s] as number[];
+      for (let i = 0; i < opts.length; i++) {
+        const f = opts[i] as number | null;
         current[s] = f;
-        walk(s + 1);
+        walk(
+          s + 1,
+          mask | (optMasks[i] as number),
+          f === null ? sounding : sounding + 1
+        );
       }
       current[s] = null;
     };
-    walk(0);
+    walk(0, 0, 0);
   }
 
-  shapes.sort(
-    (a, b) =>
-      a.score - b.score || (a.frets.join(",") < b.frets.join(",") ? -1 : 1)
-  );
-  return options.limit !== undefined ? shapes.slice(0, options.limit) : shapes;
+  candidates.sort((a, b) => a.score - b.score || (a.key < b.key ? -1 : 1));
+  const kept =
+    options.limit !== undefined
+      ? candidates.slice(0, options.limit)
+      : candidates;
+  return kept.map(build);
 }
 
 /**

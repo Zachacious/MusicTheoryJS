@@ -332,6 +332,68 @@ export function frameRms(
   return Math.sqrt(sum / length);
 }
 
+/**
+ * Where a recording has sound: the first and last 20 ms windows whose RMS
+ * reaches `floor` (default 1/100, -40 dB) of the loudest window, in seconds.
+ * `null` for silence. Analyses that walk a beat grid use it to cover the
+ * whole of the music, including chords that ring past the last attack.
+ */
+export function soundRange(
+  samples: Float32Array | Float64Array,
+  sampleRate: number,
+  floor = 0.01
+): { start: number; end: number } | null {
+  const size = Math.max(1, Math.round(sampleRate * 0.02));
+  const count = Math.ceil(samples.length / size);
+  const levels = new Float64Array(count);
+  let loudest = 0;
+  for (let w = 0; w < count; w++) {
+    const level = frameRms(samples, w * size, size);
+    levels[w] = level;
+    if (level > loudest) loudest = level;
+  }
+  if (!(loudest > 0)) return null;
+  const threshold = loudest * floor;
+  let first = 0;
+  while (first < count && (levels[first] as number) < threshold) first++;
+  let last = count - 1;
+  while (last > first && (levels[last] as number) < threshold) last--;
+  return {
+    start: (first * size) / sampleRate,
+    end: Math.min(samples.length, (last + 1) * size) / sampleRate,
+  };
+}
+
+/**
+ * `beats` extended one period at a time to cover `sound`: backward while a
+ * beat still lands at or after the sound starts (within a quarter period),
+ * forward while a whole beat span fits before the sound ends. `added` counts
+ * the beats put in front, so bar phases can be shifted to match.
+ */
+export function extendBeats(
+  beats: readonly number[],
+  period: number,
+  sound: { start: number; end: number } | null
+): { beats: number[]; added: number } {
+  if (!sound || beats.length === 0 || !(period > 0)) {
+    return { beats: [...beats], added: 0 };
+  }
+  const before: number[] = [];
+  let t = (beats[0] as number) - period;
+  while (t >= sound.start - period / 4) {
+    before.push(Math.max(0, t));
+    t -= period;
+  }
+  before.reverse();
+  const after: number[] = [];
+  t = (beats[beats.length - 1] as number) + period;
+  while (t + period <= sound.end + period / 4) {
+    after.push(t);
+    t += period;
+  }
+  return { beats: [...before, ...beats, ...after], added: before.length };
+}
+
 /** Check a sample rate argument. */
 export function checkSampleRate(sampleRate: number): void {
   if (!(sampleRate > 0) || !Number.isFinite(sampleRate)) {

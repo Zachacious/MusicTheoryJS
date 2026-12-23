@@ -237,7 +237,7 @@ describe("chordToRoman", () => {
   test("rejects chords with unknown quality", () => {
     const cluster = Chord.from({ root: "C4", intervals: ["P1", "m2", "M2"] });
     expect(() => chordToRoman(cluster, "C major")).toThrow(RangeError);
-    // An inverted triad still reads by pitch-class set: quality survives.
-    expect(chordToRoman(Chord.from("C").invert(), "C major").symbol).toBe("I");
+    // An inverted triad keeps its quality and reads as its inversion.
+    expect(chordToRoman(Chord.from("C").invert(), "C major").symbol).toBe("I6");
   });
 });

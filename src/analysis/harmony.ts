@@ -9,6 +9,7 @@ import { Key, type KeyLike } from "../key/key.js";
 import { type ChordSpan, onsetTimes, segmentChords } from "./chords.js";
 import { type ChordFunction, chordFunction } from "./function.js";
 import { detectKey, pitchClassWeightsFromStream } from "./key.js";
+import { detectProgressionKey } from "./progression-key.js";
 import type { NoteStreamInput } from "./types.js";
 
 /** The diatonic scale degree (1–7) of a chord's root in `key`, or `null`. */
@@ -114,20 +115,41 @@ export function analyzeHarmony(
   stream: NoteStreamInput,
   options: { key?: KeyLike; boundaries?: readonly number[] } = {}
 ): HarmonicAnalysis {
-  const key = options.key
+  const profileKey = options.key
     ? Key.from(options.key)
     : detectKey(pitchClassWeightsFromStream(stream))[0]?.key;
-  if (!key) {
+  if (!profileKey) {
     return { key: Key.major("C"), timeline: [], cadences: [] };
   }
 
   const maxEnd = stream.reduce((m, e) => Math.max(m, e.start + e.duration), 0);
   const boundaries = options.boundaries ?? [...onsetTimes(stream), maxEnd];
-  const spans = segmentChords(stream, boundaries, { key });
+  let key = profileKey;
+  let spans = segmentChords(stream, boundaries, { key });
+  if (!options.key) {
+    // Note counts alone misread progressions (I–vi–ii–V reads as its
+    // dominant key); when the music has chords, read the key from what they
+    // do, then re-read the chords in that key so they are spelled in it.
+    const sounding = spans.filter((sp) => sp.chord !== null);
+    if (sounding.length >= 2) {
+      const best = detectProgressionKey(
+        sounding.map((sp) => ({ chord: sp.chord, duration: sp.end - sp.start }))
+      )[0]?.key;
+      if (best && best.toString() !== key.toString()) {
+        key = best;
+        spans = segmentChords(stream, boundaries, { key });
+      }
+    }
+  }
 
+  // The next sounding chord after each span, filled in one backward pass so
+  // the timeline stays linear in the number of spans.
+  const nextChord: (Chord | null)[] = new Array(spans.length).fill(null);
+  for (let i = spans.length - 2; i >= 0; i--) {
+    nextChord[i] = spans[i + 1]?.chord ?? nextChord[i + 1] ?? null;
+  }
   const timeline: AnalyzedSpan[] = spans.map((s, i) => {
-    const next =
-      spans.slice(i + 1).find((n) => n.chord !== null)?.chord ?? null;
+    const next = nextChord[i] ?? null;
     return {
       ...s,
       roman: s.chord ? key.romanNumeral(s.chord) : null,

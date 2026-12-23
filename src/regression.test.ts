@@ -41,14 +41,15 @@ describe("interval naming: diminished/augmented sign mismatch", () => {
 describe("romanNumeral: case from actual triad, not a fixed table", () => {
   test("min6 / min9 chords are lowercase with a suffix", () => {
     const c = Key.major("C");
-    expect(c.romanNumeral(Chord.of("A4", "min6"))).toBe("vi6");
-    expect(c.romanNumeral(Chord.of("D4", "min6"))).toBe("ii6");
+    // Never a bare "6", which is the first-inversion figure ("vi6" = Am/C).
+    expect(c.romanNumeral(Chord.of("A4", "min6"))).toBe("vim6");
+    expect(c.romanNumeral(Chord.of("D4", "min6"))).toBe("iim6");
     expect(c.romanNumeral(Chord.of("D4", "min9"))).toBe("ii9");
   });
 
   test("major-family extensions stay uppercase", () => {
     const c = Key.major("C");
-    expect(c.romanNumeral(Chord.of("C4", "maj6"))).toBe("I6");
+    expect(c.romanNumeral(Chord.of("C4", "maj6"))).toBe("Iadd6");
     expect(c.romanNumeral(Chord.of("C4", "maj9"))).toBe("Imaj9");
   });
 

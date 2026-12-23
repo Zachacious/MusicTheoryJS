@@ -289,7 +289,7 @@ function requiredPcs(c: Chord, voices: number): Set<number> {
  * const from = voiceChord("C");
  * nextVoicing(from, "G7").map(String); // => ["G2", "F3", "G3", "B3"]
  * findParallels(from, nextVoicing(from, "G7")); // => []
- * nextVoicing(["C3", "E3", "G3", "C4"], "F").map(String); // => ["F3", "F3", "A3", "C4"]
+ * nextVoicing(["C3", "E3", "G3", "C4"], "F").map(String); // => ["F2", "F3", "A3", "C4"]
  * ```
  */
 export function nextVoicing(
@@ -364,6 +364,9 @@ export function nextVoicing(
     }
     return false;
   };
+  // Two voices on one pitch sound as one. Search without unisons first and
+  // allow them only when nothing else fits (a very tight range).
+  let allowUnison = false;
   const search = (voiceIndex: number, cost: number): void => {
     if (cost >= bestCost) return;
     if (voiceIndex === perVoice.length) {
@@ -378,13 +381,12 @@ export function nextVoicing(
       return;
     }
     for (const candidate of (perVoice as Note[][])[voiceIndex] as Note[]) {
-      // No crossing; adjacent-voice unisons are allowed (parallel unisons
-      // are still rejected by formsParallel).
-      if (
-        voiceIndex > 0 &&
-        candidate.chroma < (current[voiceIndex - 1] as Note).chroma
-      ) {
-        continue;
+      // No crossing, and no unisons unless the fallback pass allows them
+      // (parallel unisons are still rejected by formsParallel).
+      if (voiceIndex > 0) {
+        const below = (current[voiceIndex - 1] as Note).chroma;
+        if (candidate.chroma < below) continue;
+        if (!allowUnison && candidate.chroma === below) continue;
       }
       if (formsParallel(voiceIndex, candidate)) continue;
       current.push(candidate);
@@ -396,6 +398,10 @@ export function nextVoicing(
     }
   };
   search(0, 0);
+  if (best === null) {
+    allowUnison = true;
+    search(0, 0);
+  }
 
   if (best === null) {
     throw new RangeError(

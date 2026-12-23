@@ -108,3 +108,49 @@ describe("analyzeHarmony end-to-end", () => {
     expect(result.timeline.length).toBeGreaterThan(0);
   });
 });
+
+describe("analyzeHarmony at scale", () => {
+  // A melody of n eighth notes on a C major scale, so every note is a span.
+  const run = (n: number): NoteStream =>
+    Array.from({ length: n }, (_, i) => ({
+      pitch: Note.fromMidi([60, 62, 64, 65, 67, 69, 71, 72][i % 8] ?? 60),
+      start: i / 2,
+      duration: 0.5,
+    }));
+  // The fastest of three runs: a pause for garbage collection only ever
+  // makes a run slower, so the minimum is the noise-resistant measure.
+  const time = (stream: NoteStream) => {
+    analyzeHarmony(stream, { key: cMajor });
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      analyzeHarmony(stream, { key: cMajor });
+      best = Math.min(best, performance.now() - t0);
+    }
+    return best;
+  };
+
+  test("takes time in proportion to the number of notes", () => {
+    // Linear work grows 4× from 2,000 to 8,000 notes; quadratic work 16×.
+    const small = Math.max(time(run(2000)), 0.5);
+    const large = time(run(8000));
+    expect(large / small).toBeLessThan(8);
+  });
+
+  test("links each span to the next sounding chord", () => {
+    const at = (start: number, notes: string[]) =>
+      notes.map((n) => ({ pitch: Note.from(n), start, duration: 1 }));
+    // Ab7 then a silent beat then G: the Ab7 still sees the G, so it reads
+    // as a German sixth (alone it would be bVI7).
+    const stream = [
+      ...at(0, ["Ab3", "C4", "Eb4", "Gb4"]),
+      ...at(2, ["G3", "B3", "D4"]),
+    ];
+    const { timeline } = analyzeHarmony(stream, {
+      key: cMajor,
+      boundaries: [0, 1, 2, 3],
+    });
+    expect(timeline[1]?.chord).toBeNull();
+    expect(timeline[0]?.function?.roman).toBe("Ger+6");
+  });
+});

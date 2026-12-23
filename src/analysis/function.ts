@@ -7,6 +7,7 @@
 
 import { Chord, type ChordLike } from "../chord/chord.js";
 import { Key, type KeyLike } from "../key/key.js";
+import { chordToRoman } from "../key/roman.js";
 import type { Note } from "../note/note.js";
 import { Scale } from "../scale/scale.js";
 
@@ -118,7 +119,8 @@ function figure(numeral: string, chord: Chord): string {
     return `${numeral}/${(chord.bass as Note).toString({ octave: false })}`;
   }
   if (inversion === 0) return numeral;
-  const seventh = /7$/.test(numeral);
+  // Seventh figures only for plain sevenths ("V7", "viiø7"), not "Imaj7".
+  const seventh = /^[b#]*[ivIV]+[°ø+]?7$/.test(numeral);
   if (seventh) {
     const figures = ["7", "65", "43", "42"][inversion] as string;
     return numeral.replace(/7$/, figures);
@@ -127,6 +129,15 @@ function figure(numeral: string, chord: Chord): string {
     return `${numeral}/${(chord.bass as Note).toString({ octave: false })}`;
   }
   return `${numeral}${["", "6", "64"][inversion] as string}`;
+}
+
+/** The chromatic Roman numeral with figures, or the display label as a fallback. */
+function readPlain(chord: Chord, key: Key): string {
+  try {
+    return chordToRoman(chord, key, { applied: false }).symbol;
+  } catch {
+    return figure(key.romanNumeral(chord.withBass(null)), chord);
+  }
 }
 
 /**
@@ -147,7 +158,7 @@ function figure(numeral: string, chord: Chord): string {
 export function figuredRoman(input: ChordLike, k: KeyLike): string {
   const chord = Chord.from(input);
   const key = Key.from(k);
-  return figure(key.romanNumeral(chord.withBass(null)), chord);
+  return readPlain(chord, key);
 }
 
 function isDominantShape(c: Chord): boolean {
@@ -227,7 +238,16 @@ export function chordFunction(
       : Chord.from(options.next);
   const nextRel = next === null ? null : rel(next.root);
   const root = chord.withBass(null);
-  const plain = key.romanNumeral(root);
+  // chordFunction answers for any chord. One the Roman numeral layer cannot
+  // name (an interval stack matching no quality) falls back to the key's
+  // display label, as it always did.
+  const plain = readPlain(root, key);
+  // The plain reading with its inversion or slash bass, as chordToRoman
+  // writes it, so every label agrees with the Roman numeral layer.
+  const figuredPlain =
+    chord.bass === undefined || chord.bass === null
+      ? plain
+      : readPlain(chord, key);
 
   // Augmented sixths, spelled or implied by resolution to V.
   const spelledAug6 = chord.quality
@@ -245,12 +265,17 @@ export function chordFunction(
   }
   if (aug6 !== undefined) {
     const respelled = spelledAug6 === undefined;
+    // On the key's lowered sixth it leads to V; on another root it is
+    // applied, leading to the dominant of that root's key ("Ger+6/V").
+    const applied =
+      !respelled && rootRel !== 8 ? chordToRoman(root, key) : null;
+    const target = applied?.secondary ? `V/${applied.secondary.symbol}` : "V";
     return {
-      roman: aug6,
+      roman: applied ? applied.symbol : aug6,
       kind: "augmented-sixth",
       role: "subdominant",
-      target: "V",
-      explanation: `${aug6}: ${AUG_SIXTH_LONG[aug6]}${respelled ? ` (written as ${root.toString()})` : ""}; its b6 and #4 spread outward to the dominant`,
+      target,
+      explanation: `${applied ? applied.symbol : aug6}: ${AUG_SIXTH_LONG[aug6]}${applied?.secondary ? ` applied to ${applied.secondary.symbol}` : ""}${respelled ? ` (written as ${root.toString()})` : ""}; its b6 and #4 spread outward to ${target === "V" ? "the dominant" : target}`,
     };
   }
 
@@ -271,7 +296,7 @@ export function chordFunction(
       ? ["minor", "harmonicMinor", "melodicMinor"]
       : ["major"];
   if (diatonicScales.some((name) => (tones & ~scaleMask(tonic, name)) === 0)) {
-    const roman = figure(plain, chord);
+    const roman = figuredPlain;
     const role = ROLE_BY_DEGREE[degreeOf(key, chord.root)];
     return {
       roman,
@@ -359,7 +384,7 @@ export function chordFunction(
         ];
   for (const [name, source] of sources) {
     if ((tones & ~scaleMask(tonic, name)) === 0) {
-      const roman = figure(plain, chord);
+      const roman = figuredPlain;
       const role = ROLE_BY_DEGREE[degreeOf(key, chord.root)];
       return {
         roman,
@@ -371,7 +396,7 @@ export function chordFunction(
     }
   }
 
-  const roman = figure(plain, chord);
+  const roman = figuredPlain;
   return {
     roman,
     kind: "chromatic",

@@ -13,6 +13,7 @@
  */
 
 import { nextPow2 } from "./fft.js";
+import { extendBeats, soundRange } from "./internal.js";
 import { stft } from "./stft.js";
 
 /** Options shared by the beat functions for the onset envelope. */
@@ -158,12 +159,12 @@ function envelopes(
       );
       const l = Math.log1p(100 * m * scale);
       cur[k] = l;
-      if (t > 0) {
-        const d = l - (prev[k] as number);
-        if (d > 0) {
-          sum += d;
-          if (k < lowBins) sumLow += d;
-        }
+      // Frame 0 compares against silence (prev starts at zero), so an attack
+      // at the very start of a recording counts as an onset.
+      const d = l - (prev[k] as number);
+      if (d > 0) {
+        sum += d;
+        if (k < lowBins) sumLow += d;
       }
     }
     full[t] = sum / bins;
@@ -630,8 +631,16 @@ export function trackBeats(
   }
 
   const { meter, phase } = guessMeter(env, frames, period, forced);
-  const downbeats = beats.filter(
-    (_, i) => i >= phase && (i - phase) % meter.beatsPerBar === 0
+
+  // The tracker only places beats it has onsets for; a chord ringing before
+  // the first tracked beat or after the last one still has beats. Extend the
+  // grid at the tracked tempo across the whole stretch that has sound.
+  const grid = extendBeats(beats, 60 / bpm, soundRange(samples, sampleRate));
+  const first =
+    (((phase + grid.added) % meter.beatsPerBar) + meter.beatsPerBar) %
+    meter.beatsPerBar;
+  const downbeats = grid.beats.filter(
+    (_, i) => i >= first && (i - first) % meter.beatsPerBar === 0
   );
-  return { bpm, beats, downbeats, meter, tempo: estimate };
+  return { bpm, beats: grid.beats, downbeats, meter, tempo: estimate };
 }

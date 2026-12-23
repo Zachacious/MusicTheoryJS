@@ -113,6 +113,12 @@ const HARMONIC_CHROMATIC: readonly Interval[] = [
  * (major vs minor) is derived separately from the chord's actual triad, so
  * qualities not listed here still get the right case.
  */
+const AUG6_NAMES: Readonly<Record<string, string>> = {
+  it6: "It+6",
+  fr6: "Fr+6",
+  ger6: "Ger+6",
+};
+
 function romanSuffix(quality: ChordQuality | undefined): string {
   switch (quality) {
     case "dim":
@@ -131,9 +137,12 @@ function romanSuffix(quality: ChordQuality | undefined): string {
       return "ø7";
     case "aug7":
       return "7#5";
+    // Never a bare "6": that is the first-inversion figure, so "iv6" would
+    // read as Fm/Ab. Matches chordToRoman ("IVadd6", "ivm6").
     case "maj6":
+      return "add6";
     case "min6":
-      return "6";
+      return "m6";
     case "dom9":
     case "min9":
       return "9";
@@ -359,6 +368,17 @@ export class Key {
     const minorish = chord.isMinor() || chord.isDiminished();
     const base = ROMAN[idx] as string;
     const numeral = minorish ? base.toLowerCase() : base;
+    // Augmented sixths go by name: plain on the lowered sixth, where they
+    // belong, and after their degree elsewhere (never as "bVI", which is the
+    // major chord).
+    const aug6 = AUG6_NAMES[chord.quality ?? ""];
+    if (aug6 !== undefined) {
+      const flatSix = this.tonic.transpose(interval(6, "m"));
+      const onFlatSix =
+        flatSix.letter === root.letter &&
+        flatSix.alteration === root.alteration;
+      return onFlatSix ? aug6 : `${prefix}${numeral}(${aug6})`;
+    }
     return `${prefix}${numeral}${romanSuffix(chord.quality)}`;
   }
 

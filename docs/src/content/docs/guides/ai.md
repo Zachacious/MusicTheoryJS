@@ -52,6 +52,13 @@ for AI tools that read documentation from the web:
 All three are generated from the guides at build time, so they can't fall
 out of date.
 
+## Music theory in a chat assistant
+
+The skill and llms.txt help an assistant write code that uses the library.
+To have an assistant answer music questions directly, such as spelling a
+chord, analyzing a progression, or writing a backing track, connect the
+[MCP server](/guides/mcp/). It gives the assistant the library as tools.
+
 ## If you're not using an agent at all
 
 Nothing here is required. The [guides](/guides/getting-started/) and the

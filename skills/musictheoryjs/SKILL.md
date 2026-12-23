@@ -170,10 +170,21 @@ import { Key, diatonicChords, chordToRoman, romanToChord } from "musictheoryjs/k
 Key.major("C").progression("ii7 V7 Imaj7").map(String); // => ["Dm7", "G7", "Cmaj7"]
 diatonicChords("C major", { seventh: true }).map(String); // => ["Cmaj7", "Dm7", "Em7", "Fmaj7", "G7", "Am7", "Bm7b5"]
 chordToRoman("A7", "C major").symbol; // => "V7/ii"
+chordToRoman("G7/F", "C major").symbol; // => "V42"
+chordToRoman("C/D", "C major").symbol; // => "I/D"
+chordToRoman("AbGer+6", "C major").symbol; // => "Ger+6"
 romanToChord("V65", "C major").noteNames(); // => ["B4", "D5", "F5", "G5"]
 romanToChord("VII", "A minor").toString(); // => "G"
 Key.minor("A").chord(7, { variant: "harmonic" }).toString(); // => "G#dim"
 ```
+
+`chordToRoman` reads inversions from the slash bass (figured bass: `I6`,
+`V42`), writes a bass figures can't express after a slash (`I/D`), names
+augmented sixths (`Ger+6`), and never writes a sixth chord as a bare `6`
+(Fm6 is `ivm6`, F6 `IVadd6`, because `iv6` means Fm/Ab). Everything it
+writes reads back through `romanToChord`. Pass `{ applied: false }` for
+`VI7` instead of `V7/ii`. In minor, plain numerals take the root their
+quality belongs to: G#dim in A minor is `vii°`.
 
 Roman numerals are **scale-relative**: the diatonic subtonic of a minor key
 is `VII` (G in A minor), while `bVII` there would be Gb; in a major key the
@@ -224,7 +235,8 @@ negativeChord("G7", "C").toString(); // => "Fm6"
 ```
 
 `voiceChord` starts a voicing, `nextVoicing` connects to the next chord with
-minimal motion (parallel fifths/octaves rejected by default), and
+minimal motion (parallel fifths/octaves rejected by default; two voices
+share a pitch only when nothing else fits), and
 `voiceProgression` does a whole list. Options: `{ voices, range,
 allowParallels, maxLeap }`. Neo-Riemannian words (`"P"`, `"L"`, `"R"`,
 composed left-to-right) work on major/minor triads only.
@@ -232,13 +244,17 @@ composed left-to-right) work on major/minor triads only.
 ## Detection and analysis
 
 Timed analysis takes `NoteEvent` streams (any time unit) or plain note
-arrays. Key detection is Krumhansl–Schmuckler and returns a ranked list.
+arrays. `detectKey` is Krumhansl–Schmuckler over note counts and returns a
+ranked list; for **chords**, use `detectProgressionKey`, which reads the key
+from what the chords do (note counts read I–vi–ii–V as the dominant key).
+`analyzeHarmony` and `detectAudioKey` already use it.
 
 ```ts
-import { detectKey, forteName, pcsetMask, checkCounterpoint } from "musictheoryjs/analysis";
+import { detectKey, detectProgressionKey, forteName, pcsetMask, checkCounterpoint } from "musictheoryjs/analysis";
 import { melody } from "musictheoryjs/sequence";
 
 detectKey(["C4", "E4", "G4"])[0].key.toString(); // => "C major"
+detectProgressionKey(["C", "Am", "Dm", "G"])[0].key.toString(); // => "C major"
 forteName(pcsetMask([0, 4, 7])); // => "3-11"
 checkCounterpoint(melody(["C5", "D5"], "q"), melody(["F4", "G4"], "q"))[0]?.type; // => "parallel-fifths"
 ```

@@ -17,3 +17,4 @@ export * from "./serial.js";
 export * from "./modulation.js";
 export * from "./sonority.js";
 export * from "./function.js";
+export * from "./progression-key.js";

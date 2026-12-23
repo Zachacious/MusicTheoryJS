@@ -15,8 +15,21 @@ import {
   type ModulationOptions,
   detectModulations,
 } from "../analysis/modulation.js";
+import { detectProgressionKey } from "../analysis/progression-key.js";
 import type { NoteEventInput } from "../analysis/types.js";
+import { detectAudioChords } from "./audio-chords.js";
 import { type ChromaFramesOptions, chromaEnergy } from "./beat-chroma.js";
+
+/** Options for {@link detectAudioKey}. */
+export interface AudioKeyOptions extends ChromaFramesOptions {
+  /**
+   * Also read the key from the chord timeline ({@link detectAudioChords}
+   * then {@link detectProgressionKey}) and combine it with the chroma
+   * profile. Pitch counts alone misread many progressions; the chords fix
+   * most of those. Costs a beat-tracking and chord pass. Default `true`.
+   */
+  readonly harmony?: boolean;
+}
 
 /** Options for {@link detectAudioModulations}. */
 export interface AudioModulationOptions
@@ -39,9 +52,11 @@ const PITCH_NAMES = [
 ] as const;
 
 /**
- * Rank all 24 keys for a recording, best first, from its summed chroma
- * energy (the {@link detectKey} ranking applied to audio). Pass
- * `harmonic: true` to keep drums out of the pitch-class weights.
+ * Rank all 24 keys for a recording, best first. The summed chroma energy
+ * goes through the {@link detectKey} profiles, and, unless `harmony` is
+ * `false`, the chord timeline goes through {@link detectProgressionKey};
+ * each key's score weighs the chords 3:1 over the profile (0–1). Pass `harmonic: true` to
+ * keep drums out of the pitch-class weights.
  *
  * @throws TypeError when `samples` is not a typed array; RangeError for a
  *   bad sample rate or analysis options.
@@ -59,16 +74,37 @@ const PITCH_NAMES = [
 export function detectAudioKey(
   samples: Float32Array | Float64Array,
   sampleRate: number,
-  options: ChromaFramesOptions = {}
+  options: AudioKeyOptions = {}
 ): KeyEstimate[] {
-  const { energy, frames } = chromaEnergy(samples, sampleRate, options);
+  const { harmony = true, ...chroma } = options;
+  const { energy, frames } = chromaEnergy(samples, sampleRate, chroma);
   const weights = new Array<number>(12).fill(0);
   for (let t = 0; t < frames; t++) {
     for (let k = 0; k < 12; k++) {
       weights[k] = (weights[k] as number) + (energy[t * 12 + k] as number);
     }
   }
-  return detectKey(weights);
+  const profile = detectKey(weights);
+  if (!harmony) return profile;
+
+  const chords = detectAudioChords(samples, sampleRate, chroma)
+    .filter((seg) => seg.chord !== null)
+    .map((seg) => ({ chord: seg.chord, duration: seg.end - seg.start }));
+  if (chords.length < 2) return profile;
+  const byChords = new Map(
+    detectProgressionKey(chords).map((e) => [e.key.toString(), e.score])
+  );
+  return profile
+    .map((e) => ({
+      ...e,
+      // Profile correlation runs -1..1; bring it to 0..1 to match. The chords
+      // lead (they read the key the way a musician does); the profile breaks
+      // ties and carries recordings with too few chords.
+      score:
+        ((e.score + 1) / 2) * 0.25 +
+        (byChords.get(e.key.toString()) ?? 0) * 0.75,
+    }))
+    .sort((a, b) => b.score - a.score);
 }
 
 /**

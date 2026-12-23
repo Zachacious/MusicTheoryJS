@@ -80,10 +80,37 @@ romanToChord("vii°7/V", "C major").toString(); // "F#dim7"
 chordToRoman("A7", "C major").symbol;   // "V7/ii"  (applied dominants detected)
 chordToRoman("E7", "A minor").symbol;   // "V7"     (harmonic minor is diatonic)
 chordToRoman("Ab", "C major").symbol;   // "bVI"
+chordToRoman("A7", "C major", { applied: false }).symbol; // "VI7"
 ```
 
 Numerals are scale-relative: `VII` in A minor is G (the diatonic subtonic),
 and `bVII` in C major is Bb.
+
+Inversions come from the slash bass, or from the lowest note of a voicing,
+and are written as figured bass. A bass that figures cannot express goes
+after a slash, and the augmented sixths go by name:
+
+```ts
+chordToRoman("C/E", "C major").symbol;      // "I6"
+chordToRoman("G7/F", "C major").symbol;     // "V42"
+chordToRoman("C/D", "C major").symbol;      // "I/D"
+chordToRoman("Csus4/F", "C major").symbol;  // "Isus4/F"
+chordToRoman("AbGer+6", "C major").symbol;  // "Ger+6"
+chordToRoman("EbGer+6", "C major").symbol;  // "Ger+6/V" (leads to V of V)
+romanToChord("I/D", "C major").toString();  // "C/D"
+```
+
+Every label round-trips: `romanToChord(chordToRoman(chord))` gives back the
+same chord for every quality, root, and inversion. Two details make that
+possible:
+
+- **Sixth chords are never a bare `6`.** In figured bass, `iv6` means a
+  first-inversion iv (Fm/Ab), so the minor sixth chord Fm6 is `ivm6` and F6
+  is `IVadd6`.
+- **In minor, a plain numeral takes the root its quality belongs to.** The
+  chords of harmonic and melodic minor read plainly: G#dim in A minor is
+  `vii°` and F#m7b5 is `viø7`. The rare diminished triad on G natural is
+  then `bvii°`, measured from that root.
 
 ## Harmonic functions and secondary dominants
 

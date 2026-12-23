@@ -138,6 +138,18 @@ snippet in the skill executes in CI alongside the README and guides — what it
 teaches is what the library does. Details in the
 [AI assistants guide](https://musictheoryjs.com/guides/ai/).
 
+### MCP server
+
+For chat assistants rather than code, the
+[MusicTheoryJS MCP server](https://musictheoryjs.com/guides/mcp/) gives Claude,
+Cursor, VS Code, and other MCP clients the library as tools: chord spelling,
+harmony analysis, guitar shapes and tab, MIDI backing tracks, and sheet music.
+It's hosted, with no install or account:
+
+```bash
+claude mcp add --transport http musictheory https://mcp.musictheoryjs.com/mcp
+```
+
 ---
 
 ## What's in the library

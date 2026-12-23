@@ -350,6 +350,52 @@ existing behaviour.
       first. It catches features that exist but are hard to reach, or that
       answer wrongly when called the obvious way.
 
+## Phase 12 — Hardening (3.4.0)
+
+Building the MCP server on 3.3.0 turned up wrong answers that the test suite
+had let through. Phase 12 fixes them and adds the test layers that would
+have caught them. TESTING.md describes the layers, and the rules they came
+from.
+
+**Fixes**
+- [x] Audio: the beat tracker missed an attack at the very start of a
+      recording, and dropped beats wherever a chord rang without a new
+      attack. Chord detection then lost the first and last chords. Beats now
+      cover the whole stretch that has sound, and so does the chord timeline.
+- [x] Roman numerals:
+      - `chordToRoman` ignored a slash chord's bass and every inversion.
+      - Minor sixth chords printed as `iv6`, which reads as Fm/Ab.
+      - The Italian sixth printed as `bVIIt+6`, which doesn't parse.
+      - G♯dim in A minor read back as Gdim.
+      - Three functions labelled some chords three different ways.
+
+      Every label now round-trips, and the three agree.
+- [x] Voice leading: no two voices on one pitch unless nothing else fits.
+- [x] `chordFunction` no longer throws on chords with tones left out.
+
+**Better answers**
+- [x] `detectProgressionKey`: the key of a chord progression, read from what
+      the chords do. It's right on all 144 test progressions, where a
+      weighted note count gets about five in six. `analyzeHarmony` and
+      `detectAudioKey` use it. Audio key accuracy went from 54% to 83% on the
+      test recordings.
+- [x] `chordToRoman(chord, key, { applied: false })` reads chromatically
+      (`VI7`, not `V7/ii`).
+
+**Speed**
+- [x] `chordShapes` is 3.5× faster, and `suggestCapo` 4× faster. Results
+      are byte-identical on 426 cases.
+- [x] `segmentChords` and `analyzeHarmony` are linear in the number of
+      notes instead of quadratic: 8,000 notes take under 20 ms, down from
+      about 850 ms. A test fails if the growth turns quadratic again.
+
+**Testing**
+- [x] An exhaustive consistency suite (`src/consistency.test.ts`): every
+      quality, root, inversion and key, cross-checked and round-tripped.
+- [x] Accuracy floors for audio chords, audio key and progression key, on
+      known music in every key.
+- [x] Tests that used to pin wrong answers now assert the theory.
+
 ## Not planned
 
 - Audio capture, and polyphonic transcription with a trained model. These
